@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="moven_widget_name">MOVEN Hoy</string>
+    <string name="moven_widget_description">Balance del ciclo, hábitos de hoy y recordatorios. Toca para abrir MOVEN.</string>
+    <string name="moven_widget_capture">+ Registrar</string>
+</resources>

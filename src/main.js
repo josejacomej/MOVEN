@@ -5,7 +5,17 @@ import { registerPlanning, seedPlanning } from './planning.js';
 import { Capacitor } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
 import { App as NativeApp } from '@capacitor/app';
-import { localClock, emptyState, createPersistence, backDestination } from './runtime.js';
+import { localClock, emptyState, createPersistence, backDestination, validateState, DATA_VERSION } from './runtime.js';
+import { defaultSettings, normalizeSettings, resolveTheme } from './preferences.js';
+import { registerSettings } from './settings.js';
+import { registerDataTransfer } from './data-transfer.js';
+import { registerNativeFeatures } from './native-features.js';
+import { periodLabel } from './finance-settings.js';
+import { translateUI } from './translations.js';
+import { renderHome, renderFitPage } from './home.js';
+import './settings.css';
+import './data-transfer.css';
+import './theme.css';
 
 const icons = {
   home: '<path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 21v-7h6v7"/>',
@@ -45,6 +55,7 @@ const icons = {
   layers: '<path d="m12 3 9 5-9 5-9-5zm-9 9 9 5 9-5m-18 4 9 5 9-5"/>',
   target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   'circle-check': '<circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="m12 2 1.7 3.2 3.6-.2.2 3.6L21 10l-1.6 3.2 1.6 3.2-3.5 1.4-.2 3.6-3.6-.2L12 24l-1.7-3.2-3.6.2-.2-3.6L3 16l1.6-3.2L3 9.6l3.5-1.4.2-3.6 3.6.2z" transform="translate(1 0) scale(.9)"/>',
 };
 const iconAliases = {
   close: 'x', menu: 'grid', note: 'notebook', notes: 'notebook', 'file-text': 'notebook', 'notebook-pen': 'notebook',
@@ -55,11 +66,12 @@ const iconAliases = {
 };
 
 const demoMode = new URLSearchParams(window.location.search).get('demo') === '1';
-const storage = createPersistence(Preferences, demoMode ? 'moven-demo-v1' : 'moven-personal-v1');
+const storeKey = demoMode ? 'moven-demo-v1' : 'moven-personal-v1';
+const storage = createPersistence(Preferences, storeKey);
+const importBackupKey = `${storeKey}-before-import`;
+const deviceTheme = window.matchMedia('(prefers-color-scheme: dark)');
 const localDate = iso => new Date(iso + 'T12:00:00');
 const dayISO = day => [day.getFullYear(), String(day.getMonth() + 1).padStart(2, '0'), String(day.getDate()).padStart(2, '0')].join('-');
-const dayLabel = new Intl.DateTimeFormat('es-EC', { weekday: 'long', day: 'numeric', month: 'long' });
-const cashLabel = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const escape = (value = '') => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[char]));
@@ -79,6 +91,16 @@ const stack = [{ name: 'today', params: {}, tab: 'today' }];
 const tabs = new Set(['today', 'modules', 'notes']);
 let toastTimer;
 let paintId = 0;
+let saveRevision = 0;
+
+function t(es, en) { return translateUI(app.settings.language, es, en); }
+function applySettings() {
+  const theme = resolveTheme(app.settings, deviceTheme.matches);
+  document.documentElement.dataset.theme = theme;
+  document.documentElement.lang = app.settings.language;
+  document.title = 'MOVEN';
+  app.applyNativeAppearance?.(theme);
+}
 
 function nav(name, params = {}) {
   return `data-route="${escape(name)}" data-params="${escape(JSON.stringify(params))}"`;
@@ -107,30 +129,52 @@ function back() {
     stack.pop();
     render(true);
   } else if (destination === 'minimize') {
-    NativeApp.minimizeApp().catch(() => toast('No se pudo minimizar MOVEN.'));
+    NativeApp.minimizeApp().catch(() => toast(t('No se pudo minimizar MOVEN.', 'Could not minimize MOVEN.')));
   } else {
     go('modules', {}, { tab: true });
   }
 }
 function toast(message) {
   if (!message) return;
+  message = t(message);
   window.clearTimeout(toastTimer);
   status.innerHTML = `<span class="toast">${icon('circle-check', 19)}<span>${escape(message)}</span></span>`;
   toastTimer = window.setTimeout(() => { status.replaceChildren(); }, 3200);
 }
 function showSaveWarning(message, retry = true) {
   saveWarning.hidden = false;
-  saveWarning.innerHTML = `<span>${escape(message)}</span><button type="button" class="btn btn-secondary" data-action="${retry ? 'retry-save' : 'reload-data'}">${retry ? 'Reintentar' : 'Recargar'}</button>`;
+  saveWarning.innerHTML = `<span>${escape(message)}</span><button type="button" class="btn btn-secondary" data-action="${retry ? 'retry-save' : 'reload-data'}">${retry ? t('Reintentar', 'Retry') : t('Recargar', 'Reload')}</button>`;
 }
 async function save(message) {
+  const revision = ++saveRevision;
   try {
+    app.state.settings = normalizeSettings(app.state.settings);
     await storage.save(app.state);
-    saveWarning.hidden = true;
-    toast(message);
+    if (revision === saveRevision) { saveWarning.hidden = true; toast(message); }
+    applySettings();
+    app.syncNativeFeatures?.().catch(() => {});
+    return true;
   } catch {
     showSaveWarning(storage.canSave
-      ? 'Tus últimos cambios no se han guardado. Mantén MOVEN abierta y vuelve a intentarlo.'
-      : 'No se pudieron cargar tus registros. Recarga para recuperarlos antes de guardar cambios.', storage.canSave);
+      ? t('Tus últimos cambios no se han guardado. Mantén MOVEN abierta y vuelve a intentarlo.', 'Your latest changes were not saved. Keep MOVEN open and try again.')
+      : t('No se pudieron cargar tus registros. Recarga para recuperarlos antes de guardar cambios.', 'Your records could not be loaded. Reload to recover them before saving.'), storage.canSave);
+    return false;
+  }
+}
+async function commitState(next, message) {
+  try {
+    const state = validateState(structuredClone(next));
+    await storage.save(state);
+    app.state = state;
+    applySettings();
+    saveWarning.hidden = true;
+    render();
+    toast(message);
+    app.syncNativeFeatures?.().catch(() => {});
+    return true;
+  } catch {
+    toast(t('No se pudo guardar el cambio. Tus registros actuales se conservan.', 'The change could not be saved. Your current records have been kept.'));
+    return false;
   }
 }
 function date(iso, variant = 'short') {
@@ -145,7 +189,7 @@ function date(iso, variant = 'short') {
     day: { day: 'numeric' },
     short: { day: 'numeric', month: 'short' },
   };
-  return new Intl.DateTimeFormat('es-EC', options[variant] ?? options.short).format(value);
+  return new Intl.DateTimeFormat(app.locale, options[variant] ?? options.short).format(value);
 }
 function shift(iso, count) {
   const day = localDate(iso);
@@ -155,7 +199,7 @@ function shift(iso, count) {
 function page({ title, subtitle, eyebrow, actions: pageActions, body, back: showBack }) {
   const isRoot = tabs.has(stack.at(-1).name) && stack.length === 1;
   if (!isRoot || showBack) {
-    topbar.innerHTML = `<button type="button" class="icon-btn back-button" data-action="back" aria-label="Volver">${icon('arrow-left', 22)}</button><span class="bar-title">MOVEN</span>`;
+    topbar.innerHTML = `<button type="button" class="icon-btn back-button" data-action="back" aria-label="${t('Volver', 'Back')}">${icon('arrow-left', 22)}</button><span class="bar-title">MOVEN</span><button class="icon-btn settings-topbar" type="button" ${nav('settings')} aria-label="${t('Configuración', 'Settings')}">${icon('settings', 21)}</button>`;
   }
   return `<div class="page"><header class="page-heading">
     <div>${eyebrow ? `<p class="eyebrow">${escape(eyebrow)}</p>` : ''}<h1>${escape(title)}</h1>
@@ -172,13 +216,17 @@ const app = {
   register: (name, fn) => routes.set(name, fn),
   action: (name, fn) => actions.set(name, fn),
   form: (name, fn) => forms.set(name, fn),
-  show: render, render, go, back, nav, page, heading, empty, save, toast, date, shift, icon,
-  esc: escape, currency: cents => cashLabel.format((cents || 0) / 100),
+  show: render, render, go, back, nav, page, heading, empty, save, toast, date, shift, icon, t, commitState, normalizeSettings,
+  get settings() { return app.state.settings ?? defaultSettings(); },
+  get locale() { return app.settings.language === 'en' ? 'en-US' : 'es-EC'; },
+  isNative: Capacitor.isNativePlatform(), demoMode,
+  periodLabel: day => periodLabel(day, app.settings, app.locale),
+  esc: escape, currency: (cents, currency = app.settings.currency) => new Intl.NumberFormat(app.locale, { style: 'currency', currency }).format((cents || 0) / 100),
   id: () => globalThis.crypto?.randomUUID?.() ?? `item-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
   ...localClock(), state: {},
 };
 
-const seed = demoMode ? { ...seedMoneyNotes(app), ...seedGymNutrition(app.today), ...seedDayModules(app.today), ...seedPlanning(app.today) } : emptyState();
+const seed = demoMode ? { ...seedMoneyNotes(app), ...seedGymNutrition(app.today), ...seedDayModules(app.today), ...seedPlanning(app.today), settings: defaultSettings() } : emptyState();
 try { app.state = await storage.load(seed); }
 catch {
   app.state = emptyState();
@@ -188,6 +236,23 @@ registerMoneyNotes(app);
 registerGymNutrition(app);
 registerDayModules(app);
 registerPlanning(app);
+registerSettings(app);
+applySettings();
+
+app.backupBeforeImport = async state => {
+  await Preferences.set({ key: importBackupKey, value: JSON.stringify({ version: DATA_VERSION, state }) });
+  return true;
+};
+app.hasImportBackup = async () => !!(await Preferences.get({ key: importBackupKey })).value;
+app.restoreImportBackup = async () => {
+  const { value } = await Preferences.get({ key: importBackupKey });
+  if (!value) return false;
+  const envelope = JSON.parse(value);
+  if (envelope.version !== DATA_VERSION) return false;
+  return commitState(validateState(envelope.state), t('Copia anterior restaurada', 'Previous backup restored'));
+};
+registerDataTransfer(app);
+deviceTheme.addEventListener('change', applySettings);
 
 const moduleMeta = [
   { route: 'money', label: 'Dinero', copy: 'Balance y presupuestos', icon: 'wallet', color: 'mint' },
@@ -199,6 +264,7 @@ const moduleMeta = [
   { route: 'medication', label: 'Medicación', copy: 'Horarios e historial', icon: 'pill', color: 'aqua' },
   { route: 'calendar', label: 'Calendario', copy: 'Fechas y eventos', icon: 'calendar', color: 'indigo' },
   { route: 'fit', label: 'Vida Fit', copy: 'Sugerencias según tu actividad', icon: 'pulse', color: 'lime' },
+  { route: 'settings', label: 'Configuración', copy: 'Apariencia, datos y avisos', icon: 'settings', color: 'mint' },
 ];
 const captureMeta = [
   ['movement-new', 'Registrar movimiento', 'wallet', 'mint'],
@@ -210,139 +276,31 @@ const captureMeta = [
   ['note-new', 'Escribir nota', 'notebook', 'lavender'],
 ];
 
-function attentionRow({ title, detail, tint, glyph, route, params, action, id, actionLabel, alert }) {
-  return `<div class="attention-row">
-    <button type="button" class="attention-open" ${nav(route, params)}>
-      <span class="leading ${tint}">${icon(glyph, 20)}</span>
-      <span class="row-copy"><span class="row-title">${escape(title)}</span><span class="row-meta${alert ? ' urgent' : ''}">${escape(detail)}</span></span>
-    </button>
-    <button type="button" class="task-check" data-action="${action}" data-id="${escape(id)}" aria-label="${escape(actionLabel)}">${icon('check', 16)}</button>
-  </div>`;
-}
-function summaryCard({ category, item, glyph, tint, route, params }) {
-  return `<button type="button" class="card glance-card" ${nav(route, params)}>
-    <span class="glance-top"><span class="leading ${tint}">${icon(glyph, 19)}</span>${icon('arrow-up-right', 17)}</span>
-    <span class="glance-category">${escape(category)}</span>
-    <span class="glance-title">${escape(item.title)}</span>
-    <span class="glance-detail">${escape(item.detail)}</span>
-  </button>`;
-}
-function medicationAttention(dose) {
-  const timing = dose.time <= app.now.slice(11, 16) ? 'Toma pendiente' : 'Próxima toma';
-  return `<div class="attention-row medication-attention">
-    <button type="button" class="attention-open" ${nav('medication')}>
-      <span class="leading aqua">${icon('pill', 19)}</span>
-      <span class="row-copy"><span class="row-title">${escape(dose.name)}</span><span class="row-meta">${escape([timing, dose.time, dose.dose].filter(Boolean).join(' · '))}</span></span>
-    </button>
-    <button type="button" class="btn btn-secondary dose-confirm" data-action="medication-status" data-id="${escape(dose.id)}" data-time="${escape(dose.time)}" data-day="${escape(dose.date)}" data-status="taken" aria-label="${escape(`Confirmar toma: ${dose.name} a las ${dose.time}`)}">Confirmar toma</button>
-  </div>`;
-}
-function fitRecommendation(mode) {
-  const recommendation = app.gymRecommendation();
-  if (!recommendation) return '';
-  const weight = new Intl.NumberFormat('es-EC', { maximumFractionDigits: 2 }).format(recommendation.kg);
-  return `<article class="card fit-card">
-    <div class="fit-card-top">
-      <span class="leading lime">${icon('pulse', 21)}</span>
-      <div class="row-copy"><strong>${escape(recommendation.title)}</strong><span class="row-meta">Hoy · ${escape(recommendation.time)}</span></div>
-    </div>
-    <p>En tu última sesión registraste <strong>${escape(weight)} kg</strong> en ${escape(recommendation.exercise)}.</p>
-    <button type="button" class="btn ${mode === 'page' ? 'btn-primary' : 'btn-secondary'}" ${nav('session-new', { id: recommendation.id })}>${icon('dumbbell', 17)} Abrir sesión</button>
-  </article>`;
-}
-function fit() {
-  return page({
-    title: 'Vida Fit',
-    subtitle: 'Sugerencias basadas en tus rutinas y sesiones registradas.',
-    body: fitRecommendation('page') || empty('pulse', 'Aún no hay sugerencias para hoy', 'Cuando tengas una rutina programada y un peso anterior registrado, podrás consultarlo aquí.', `<button type="button" class="btn btn-secondary" ${nav('gym')}>Ver rutinas</button>`),
-  });
-}
-function agendaToday(events) {
-  if (!events.length) return '';
-  return `<section class="today-section" aria-label="Agenda de hoy">
-    ${heading('Agenda de hoy', '', `<button type="button" class="section-link" ${nav('calendar')}>Ver calendario ${icon('chevron-right', 14)}</button>`)}
-    <div class="list-card">${events.map(event => `<button type="button" class="list-row" ${nav(event.route, event.params)}>
-      <span class="leading indigo">${icon('calendar', 20)}</span><span class="row-copy"><span class="row-title">${escape(event.title)}</span><span class="row-meta">${escape([event.time || 'Todo el día', event.detail].filter(Boolean).join(' · '))}</span></span>${icon('chevron-right', 16)}
-    </button>`).join('')}</div>
-  </section>`;
-}
-function today() {
-  const habits = app.state.habits.filter(habit => !habit.history.includes(app.today));
-  const upcoming = app.state.reminders.filter(reminder => reminderStatus(reminder, app.now) !== 'completed')
-    .sort((a, b) => `${a.date}T${a.time}`.localeCompare(`${b.date}T${b.time}`));
-  const doses = app.pendingMedicationDoses();
-  const events = app.calendarEntries(app.today).filter(entry => entry.kind === 'event');
-  const attention = upcoming.length + habits.length + doses.length;
-  const totals = app.moneyTotals();
-  const routine = app.nextRoutine();
-  const meal = app.nextMeal();
-  const reminderCards = upcoming.map(item => {
-    const overdue = reminderStatus(item, app.now) === 'overdue';
-    const timing = item.date === app.today ? `Hoy, ${item.time}` : `${date(item.date)}, ${item.time}`;
-    return attentionRow({
-      title: item.title, detail: overdue ? `Vencido · ${timing}` : `Recordatorio · ${timing}`,
-      tint: 'rose', glyph: 'bell', route: 'reminder-edit', params: { id: item.id },
-      action: 'complete-reminder', id: item.id, actionLabel: `Completar recordatorio: ${item.title}`, alert: overdue,
-    });
-  });
-  const habitCards = habits.map(item => attentionRow({
-    title: item.title, detail: 'Hábito diario', tint: 'blue', glyph: 'habit', route: 'habits',
-    action: 'toggle-habit', id: item.id, actionLabel: `Marcar hábito: ${item.title}`,
-  }));
-  const doneHabits = app.state.habits.filter(habit => habit.history.includes(app.today));
-  const fitCard = fitRecommendation('today');
-  return `<div class="page today-page">
-    <header class="today-heading">
-      <p class="eyebrow today-date">${escape(dayLabel.format(localDate(app.today)))}</p>
-      <div class="today-title"><h1>Hoy</h1><span class="attention-pill"><span></span>${attention ? `${attention} ${attention === 1 ? 'pendiente' : 'pendientes'}` : 'Al día'}</span></div>
-    </header>
-    <section class="today-section" aria-label="Por atender">
-      ${heading('Por atender', '', `<button type="button" class="section-link" ${nav('habits')}>Ver hábitos ${icon('chevron-right', 14)}</button>`)}
-      ${attention ? `<div class="card attention-list">${doses.map(medicationAttention).join('')}${reminderCards[0] ?? ''}${habitCards.join('')}${reminderCards.slice(1).join('')}</div>` : app.state.habits.length || app.state.reminders.length || app.state.medication.length ? empty('circle-check', 'Estás al día', 'Tus pendientes de hoy están completos.') : empty('sparkle', 'Empieza a organizar tu día', 'Agrega tu primer registro con el botón + o explora los módulos.', `<button class="btn btn-secondary" type="button" ${nav('modules')}>Explorar módulos</button>`)}
-    </section>
-    <section class="today-section overview" aria-label="Tu panorama">
-      ${heading('Tu panorama')}
-      <button type="button" class="balance-card" ${nav('money')} aria-label="Ver Dinero. Balance del mes: ${escape(app.currency(totals.balance))}">
-        <span class="balance-top"><span class="balance-label">${icon('wallet', 17)} Dinero</span><span class="balance-open">${icon('arrow-up-right', 19)}</span></span>
-        <span class="balance-value">${app.currency(totals.balance)}</span><span class="balance-caption">Balance del mes <span>·</span> USD</span>
-      </button>
-      <div class="glance-grid">
-        ${summaryCard({ category: 'Próxima rutina', item: routine ?? { title: 'Gym', detail: 'Ver rutinas' }, glyph: 'dumbbell', tint: 'amber', route: routine ? 'session-new' : 'gym', params: routine ? { id: routine.id } : {} })}
-        ${summaryCard({ category: 'Siguiente comida', item: meal ?? { title: 'Nutrición', detail: 'Ver diario' }, glyph: 'utensils', tint: 'orange', route: meal ? 'meal-edit' : 'nutrition', params: meal ? { id: meal.id } : {} })}
-      </div>
-    </section>
-    ${agendaToday(events)}
-    ${fitCard ? `<section class="today-section" aria-label="Vida Fit">${heading('Vida Fit')}${fitCard}</section>` : ''}
-    ${doneHabits.length ? `<section class="today-section completed-habits">${heading('Hábitos completados')}
-      <div class="card attention-list">${doneHabits.map(item => `<div class="attention-row">
-        <button type="button" class="attention-open" ${nav('habits')}><span class="leading mint">${icon('habit', 20)}</span><span class="row-copy"><span class="row-title">${escape(item.title)}</span><span class="row-meta">Completado hoy</span></span></button>
-        <button type="button" class="task-check checked" data-action="toggle-habit" data-id="${escape(item.id)}" aria-label="${escape(`Desmarcar hábito: ${item.title}`)}">${icon('check', 16)}</button>
-      </div>`).join('')}</div>
-    </section>` : ''}
-  </div>`;
-}
+function today() { return renderHome(app); }
+function fit() { return renderFitPage(app); }
 function modules() {
   return page({
-    title: 'Módulos',
-    subtitle: 'Encuentra tus registros y planifica tu día.',
+    title: t('Módulos', 'Modules'),
+    subtitle: t('Encuentra tus registros y planifica tu día.', 'Find your records and plan your day.'),
     body: `<div class="module-grid">${moduleMeta.map(item => `<button type="button" class="card module-card" ${nav(item.route)}>
       <span class="leading ${item.color}">${icon(item.icon, 21)}</span>
-      <span class="module-label"><strong>${item.label}</strong><small>${item.copy}</small></span>${icon('chevron-right', 15)}
+      <span class="module-label"><strong>${t(item.label)}</strong><small>${t(item.copy)}</small></span>${icon('chevron-right', 15)}
     </button>`).join('')}</div>`,
   });
 }
 function tabBar(active) {
   const names = [['today', 'Hoy', 'home'], ['modules', 'Módulos', 'grid'], ['notes', 'Notas', 'notebook']];
-  return `<nav class="tab-bar" aria-label="Navegación principal">${names.map(([name, label, glyph]) => `
+  return `<nav class="tab-bar" aria-label="${t('Navegación principal')}">${names.map(([name, label, glyph]) => `
     <button type="button" class="tab ${name === active ? 'active' : ''}" ${nav(name)} data-tab ${name === active ? 'aria-current="page"' : ''}>
-      <span class="tab-indicator">${icon(glyph, 20)}</span><span>${label}</span>
+      <span class="tab-indicator">${icon(glyph, 20)}</span><span>${t(label)}</span>
     </button>`).join('')}</nav>
-    <button type="button" class="fab" data-action="capture" aria-haspopup="dialog" aria-label="Añadir">${icon('plus', 28)}</button>`;
+    <button type="button" class="fab" data-action="capture" aria-haspopup="dialog" aria-label="${t('Añadir')}">${icon('plus', 28)}</button>`;
 }
 function render(reset = false) {
   const here = stack.at(-1);
   paintId += 1;
-  topbar.innerHTML = `${mark}<span class="bar-title">MOVEN${demoMode ? ' · Demo' : ''}</span><button class="topbar-date" type="button" ${nav('calendar')} aria-label="Abrir calendario">${icon('calendar', 16)} <time datetime="${app.today}">${date(app.today)}</time></button>`;
+  topbar.innerHTML = `${mark}<span class="bar-title">MOVEN${demoMode ? ' · Demo' : ''}</span><button class="icon-btn settings-topbar" type="button" ${nav('settings')} aria-label="${t('Configuración')}">${icon('settings',21)}</button><button class="topbar-date" type="button" ${nav('calendar')} aria-label="${t('Abrir calendario')}">${icon('calendar', 16)} <time datetime="${app.today}">${date(app.today)}</time></button>`;
+  document.querySelector('.skip-link').textContent = t('Saltar al contenido');
   view.innerHTML = routes.get(here.name)(here.params, here);
   dock.innerHTML = tabBar(here.tab);
   if (reset) {
@@ -357,12 +315,13 @@ app.register('fit', fit);
 app.action('back', back);
 app.action('retry-save', () => save('Cambios guardados'));
 app.action('reload-data', () => window.location.reload());
-app.action('capture', () => {
+app.openCapture = () => {
   capture.innerHTML = `<div class="sheet-grip"></div><div class="sheet-heading">
-    <h2 id="capture-title">Añadir</h2><button type="button" class="icon-btn" data-action="close-capture" aria-label="Cerrar">${icon('x', 22)}</button></div>
-    <div class="sheet-options">${captureMeta.map(([route, title, glyph, tint]) => `<button type="button" class="sheet-option" ${nav(route)}><span class="leading ${tint}">${icon(glyph, 20)}</span><span>${title}</span>${icon('chevron-right', 17)}</button>`).join('')}</div>`;
+    <h2 id="capture-title">${t('Añadir')}</h2><button type="button" class="icon-btn" data-action="close-capture" aria-label="${t('Cerrar')}">${icon('x', 22)}</button></div>
+    <div class="sheet-options">${captureMeta.map(([route, title, glyph, tint]) => `<button type="button" class="sheet-option" ${nav(route)}><span class="leading ${tint}">${icon(glyph, 20)}</span><span>${t(title)}</span>${icon('chevron-right', 17)}</button>`).join('')}</div>`;
   capture.showModal();
-});
+};
+app.action('capture', app.openCapture);
 app.action('close-capture', () => capture.close());
 capture.addEventListener('click', event => {
   if (event.target === capture) {
@@ -416,4 +375,7 @@ if (Capacitor.isNativePlatform()) {
   NativeApp.addListener('backButton', back);
   NativeApp.addListener('appStateChange', ({ isActive }) => { if (isActive) refreshClock(); });
 }
+registerNativeFeatures(app);
+applySettings();
 render();
+void app.syncNativeFeatures();

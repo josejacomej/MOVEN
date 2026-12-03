@@ -1,0 +1,28 @@
+.settings-stack { display: grid; gap: 16px; }
+.settings-card { display: grid; gap: 15px; padding: 18px; }
+.settings-card h2 { font-size: 18px; letter-spacing: -.02em; }
+.settings-hint { font-size: 13px; line-height: 1.5; color: var(--muted); }
+.settings-check { display: flex; align-items: center; gap: 12px; min-height: 48px; cursor: pointer; font-size: 14px; }
+.settings-check input { width: 21px; height: 21px; flex: none; accent-color: var(--primary); }
+.settings-check span { display: grid; gap: 4px; }
+.settings-check small { font-size: 12px; color: var(--muted); line-height: 1.4; }
+.settings-order-row { display: flex; align-items: center; gap: 8px; padding: 12px; border-bottom: 1px solid var(--line); }
+.settings-order-row:last-child { border-bottom: 0; }
+.settings-order-row.is-hidden .row-copy { opacity: .6; }
+.settings-order-row .row-copy { flex: 1; min-width: 0; display: grid; gap: 4px; font-size: 14px; }
+.settings-order-row small { color: var(--muted); font-size: 12px; }
+.settings-order-actions { display: flex; gap: 0; flex: none; }
+.settings-order-actions .icon-btn { min-width: 40px; }
+.home-block { margin-top: 22px; }
+.home-block:first-child { margin-top: 0; }
+.home-block .glance-card { width: 100%; min-height: 116px; }
+.home-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; }
+.home-layout > .home-block { grid-column: 1 / -1; margin: 0; }
+.home-layout > .home-block[data-home-id="gym"], .home-layout > .home-block[data-home-id="nutrition"] { grid-column: auto; }
+.home-layout > .home-block :is(.today-section) { margin-top: 0; }
+.home-layout .overview { display: block; }
+.settings-topbar { margin-left: auto; }
+.topbar .settings-topbar + .topbar-date { margin-left: 0; }
+.topbar-date { white-space: nowrap; flex-shrink: 0; }
+@media (max-width: 370px) { .topbar .bar-title { font-size: 15px; } .topbar .settings-topbar { min-width: 36px; } }
+@media (max-width: 370px) { .settings-order-actions .icon-btn { min-width: 36px; } .settings-order-row { padding-inline: 10px; } }

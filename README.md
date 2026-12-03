@@ -1,5 +1,18 @@
 # MOVEN
 
+## Novedades de la versión 0.2.0
+
+Configuración de tema claro, oscuro o del sistema; interfaz en español o inglés; moneda por movimiento y balances separados; período financiero del día 1 al 31 con ajuste a meses cortos; inicio de semana, calendario en mes/semana/agenda y orden de actividades; bloques de Hoy reordenables y ocultables.
+
+En Configuración → Tus datos puedes exportar e importar copias completas JSON o Markdown. La vista previa permite combinar registros sin duplicar IDs o reemplazar con confirmación. La copia preventiva permite deshacer la última importación incluso después de reabrir la app. Solo se importan respaldos de MOVEN.
+
+El código Android incluye notificaciones locales para recordatorios, medicación y registro diario; widget MOVEN Hoy con balance por moneda, hábitos y recordatorio. En Android se solicita permiso al activar avisos. Las tomas y el aviso diario se preparan para 90 días y se renuevan al abrir/usar la app, hasta 450 próximos avisos. Android puede retrasar su entrega. El widget se añade desde Configuración o desde el selector del inicio de Android.
+
+Para probar funciones del teléfono hay que compilar e instalar el APK. La revisión realizada aquí incluye 49 pruebas automatizadas, compilación web, sincronización de plugins Android, revisión XML y recorridos de navegador a 360 px. La compilación nativa y la prueba en un teléfono quedan pendientes de disponer del SDK.
+
+Para actualizar dependencias en PowerShell usa npm.cmd install y después .\iniciar.cmd Sincronizar. El identificador ec.moven.app y las claves de datos se conservan. La versión Android pasa a versionCode 2 y versionName 0.2.0.
+
+
 Proyecto editable de MOVEN para VS Code, con vista previa web mediante Vite y proyecto Android mediante Capacitor. La interfaz conserva la base del prototipo de Figma.
 
 ## Abrir y ver los cambios
@@ -84,7 +97,7 @@ Después de modificar la interfaz o las funciones, prueba en el navegador la pan
 
 En Android, los registros se guardan en el teléfono mediante Capacitor Preferences (SharedPreferences). En la vista previa web se utiliza el almacenamiento local del navegador. La app instalada y el navegador mantienen registros separados; tampoco se sincronizan entre dispositivos. Borrar los datos o desinstalar la app elimina sus registros locales. Usa datos ficticios durante las pruebas de la demostración.
 
-Medicación permite registrar y consultar tomas, y Recordatorios muestra tus pendientes dentro de MOVEN. Todavía no se programan alarmas ni notificaciones en segundo plano. Los avisos del teléfono se incorporarán como una función Android adicional. Las nuevas funciones se pueden desarrollar por módulos dentro de este proyecto.
+Medicación y Recordatorios programan avisos locales cuando están activados y Android ha concedido el permiso. Configuración muestra su estado. El navegador permite configurar y probar las pantallas; la entrega de avisos y el widget se comprueban en el APK instalado.
 
 ## Referencias de desarrollo
 

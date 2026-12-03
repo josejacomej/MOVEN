@@ -1,3 +1,4 @@
+import { defaultSettings, normalizeSettings } from './preferences.js';
 export const DATA_VERSION = 1;
 
 export function localClock(date = new Date()) {
@@ -9,13 +10,13 @@ export function localClock(date = new Date()) {
 export function emptyState() {
   return {
     movements: [], budgets: [], notes: [], routines: [], sessions: [], meals: [],
-    mealTemplates: [], reminders: [], habits: [], medication: [], medicationLog: {}, calendarEvents: [],
+    mealTemplates: [], reminders: [], habits: [], medication: [], medicationLog: {}, calendarEvents: [], settings: defaultSettings(),
   };
 }
 
-function validateState(state) {
+export function validateState(state) {
   if (!state || typeof state !== 'object' || Array.isArray(state)) throw new Error('Datos no válidos.');
-  const result = { ...emptyState(), ...state };
+  const result = { ...emptyState(), ...state, settings: normalizeSettings(state.settings) };
   for (const [key, initial] of Object.entries(emptyState())) {
     if (Array.isArray(initial)) {
       if (!Array.isArray(result[key]) || result[key].some(item => !item || typeof item !== 'object' || typeof item.id !== 'string')) {

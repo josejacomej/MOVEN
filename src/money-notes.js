@@ -1,3 +1,5 @@
+import { SUPPORTED_CURRENCIES, normalizeCurrency, recordCurrency, financialPeriod, financialPeriodForMonth, periodLabel } from './finance-settings.js';
+
 const categories = {
   expense: ['Alimentación', 'Transporte', 'Salud', 'Casa', 'Compras', 'Ocio', 'Otros gastos'],
   income: ['Sueldo', 'Trabajo independiente', 'Reembolso', 'Otros ingresos'],
@@ -33,25 +35,28 @@ export function seedMoneyNotes(app) {
   };
 }
 
-export function getMoneyTotals(movements, day) {
+export function getMoneyTotals(movements, day, options = {}) {
   let income = 0;
   let expenses = 0;
-  const month = day.slice(0, 7);
+  const period = financialPeriod(day, options.monthStartsOn);
+  const currency = normalizeCurrency(options.currency);
   for (const movement of movements) {
-    if (movement.date.slice(0, 7) !== month) continue;
+    if (movement.date < period.start || movement.date >= period.nextStart || recordCurrency(movement) !== currency) continue;
     if (movement.type === 'income') income += movement.cents;
     else expenses += movement.cents;
   }
   return { income, expenses, balance: income - expenses };
 }
 
-export function getBudgetSummaries(budgets, movements, month) {
+export function getBudgetSummaries(budgets, movements, month, options = {}) {
+  const period = financialPeriod(month, options.monthStartsOn);
+  const currency = normalizeCurrency(options.currency);
   const spending = new Map();
   for (const movement of movements) {
-    if (movement.type !== 'expense' || !movement.date.startsWith(month + '-')) continue;
+    if (movement.type !== 'expense' || movement.date < period.start || movement.date >= period.nextStart || recordCurrency(movement) !== currency) continue;
     spending.set(movement.category, (spending.get(movement.category) ?? 0) + movement.cents);
   }
-  return budgets.filter((budget) => budget.month === month).map((budget) => {
+  return budgets.filter((budget) => budget.month === period.key && recordCurrency(budget) === currency).map((budget) => {
     const spent = spending.get(budget.category) ?? 0;
     return { ...budget, spent, available: budget.limit - spent };
   });
@@ -78,12 +83,16 @@ function readTags(text) {
 
 export function registerMoneyNotes(app) {
   const { esc, icon, nav } = app;
-  const currentMonth = () => app.today.slice(0, 7);
+  const t = (es, en) => app.t ? app.t(es, en) : es;
+  const settings = () => app.settings ?? app.state.settings ?? {};
+  const currentMonth = () => financialPeriod(app.today, settings().monthStartsOn).key;
+  const selectedCurrency = () => normalizeCurrency(settings().currency);
+  const labelPeriod = (month) => app.periodLabel ? app.periodLabel(month) : periodLabel(month, settings(), app.locale ?? 'es-EC');
   let noteQuery = '';
   let noteTag = '';
 
   app.state.budgets ??= [];
-  app.moneyTotals = () => getMoneyTotals(app.state.movements, app.today);
+  app.moneyTotals = () => getMoneyTotals(app.state.movements, app.today, settings());
 
   const addButton = (label, route, params) => `
     <button type="button" class="btn btn-primary" ${nav(route, params)}>
@@ -96,31 +105,35 @@ export function registerMoneyNotes(app) {
     else records[index] = record;
   };
 
-  function moneyParams(month, view) {
-    return { ...(month !== currentMonth() && { month }), ...(view === 'budgets' && { view }) };
+  function moneyParams(month, view, currency = selectedCurrency()) {
+    return { ...(month !== currentMonth() && { month }), ...(view === 'budgets' && { view }), ...(currency !== selectedCurrency() && { currency }) };
   }
 
-  function showMoney(month, view) {
-    app.go('money', moneyParams(month, view), { replace: true });
+  function showMoney(month, view, currency) {
+    app.go('money', moneyParams(month, view, currency), { replace: true });
   }
 
-  function budgetCard({ id, category, limit, spent, available }) {
+  function budgetCard({ id, category, limit, spent, available, currency }) {
+    currency = normalizeCurrency(currency);
     return `<button type="button" class="card lm-budget-card" ${nav('budget-edit', { id })}>
       <span class="lm-budget-heading"><span class="leading mint">${icon('target', 19)}</span>
-        <span class="row-copy"><strong class="row-title">${esc(category)}</strong><span class="row-meta">Límite ${esc(app.currency(limit))}</span></span>
+        <span class="row-copy"><strong class="row-title">${esc(category)}</strong><span class="row-meta">${t('Límite', 'Limit')} ${esc(app.currency(limit, currency))}</span></span>
         <span class="lm-movement-chevron">${icon('chevron-right', 16)}</span>
       </span>
-      <progress class="lm-budget-meter${available < 0 ? ' over-limit' : ''}" max="${limit}" value="${Math.min(spent, limit)}" aria-label="${esc('Presupuesto usado de ' + category)}"></progress>
-      <span class="lm-budget-amounts"><span>Gastado <strong>${esc(app.currency(spent))}</strong></span>
-        <span class="${available < 0 ? 'negative' : 'positive'}">${available < 0 ? 'Excedido' : 'Disponible'} <strong>${esc(app.currency(Math.abs(available)))}</strong></span></span>
+      <progress class="lm-budget-meter${available < 0 ? ' over-limit' : ''}" max="${limit}" value="${Math.min(spent, limit)}" aria-label="${esc(t('Presupuesto usado de ', 'Budget used for ') + category)}"></progress>
+      <span class="lm-budget-amounts"><span>${t('Gastado', 'Spent')} <strong>${esc(app.currency(spent, currency))}</strong></span>
+        <span class="${available < 0 ? 'negative' : 'positive'}">${available < 0 ? t('Excedido', 'Over budget') : t('Disponible', 'Available')} <strong>${esc(app.currency(Math.abs(available), currency))}</strong></span></span>
     </button>`;
   }
 
-  app.register('money', ({ month = currentMonth(), view = 'movements' } = {}) => {
-    const { income, expenses, balance } = getMoneyTotals(app.state.movements, month);
-    const label = app.date(`${month}-01`, 'month');
+  app.register('money', ({ month = currentMonth(), view = 'movements', currency: currencyParam } = {}) => {
+    const currency = normalizeCurrency(currencyParam, selectedCurrency());
+    const options = { ...settings(), currency };
+    const { income, expenses, balance } = getMoneyTotals(app.state.movements, month, options);
+    const label = labelPeriod(month);
+    const period = financialPeriodForMonth(month, settings().monthStartsOn);
     const budgetView = view === 'budgets';
-    const movements = app.state.movements.filter((record) => record.date.startsWith(month + '-'))
+    const movements = app.state.movements.filter((record) => record.date >= period.start && record.date < period.nextStart && recordCurrency(record) === currency)
       .sort((a, b) => b.date.localeCompare(a.date));
     const movementRows = movements.map((movement) => {
       const isIncome = movement.type === 'income';
@@ -129,103 +142,120 @@ export function registerMoneyNotes(app) {
         <button type="button" class="list-row lm-movement-row" ${nav('movement-edit', { id: movement.id, month })}>
           <span class="leading ${isIncome ? 'lm-money-income' : 'lm-money-expense'}">${icon(isIncome ? 'arrow-down-left' : 'arrow-up-right', 19)}</span>
           <span class="row-copy"><span class="row-title">${esc(movement.memo || movement.category)}</span><span class="row-meta">${esc(metadata)}</span></span>
-          <span class="lm-movement-amount ${isIncome ? 'positive' : ''}">${isIncome ? '+' : '−'}${esc(app.currency(movement.cents))}</span>
+          <span class="lm-movement-amount ${isIncome ? 'positive' : ''}">${isIncome ? '+' : '−'}${esc(app.currency(movement.cents, recordCurrency(movement)))}</span>
           <span class="lm-movement-chevron">${icon('chevron-right', 16)}</span>
         </button>`;
     }).join('');
-    const budgets = budgetView ? getBudgetSummaries(app.state.budgets, app.state.movements, month) : [];
+    const budgets = budgetView ? getBudgetSummaries(app.state.budgets, app.state.movements, month, options) : [];
 
     return app.page({
-      title: 'Dinero',
+      title: t('Dinero', 'Money'),
       body: `
-        <div class="lm-money-views segment" aria-label="Vistas de Dinero">
-          <button type="button" data-action="money-view" data-month="${esc(month)}" data-view="movements" aria-pressed="${!budgetView}">Resumen</button>
-          <button type="button" data-action="money-view" data-month="${esc(month)}" data-view="budgets" aria-pressed="${budgetView}">Presupuestos</button>
+        <label class="field"><span>${t('Moneda consultada', 'Display currency')}</span><select data-money-currency data-month="${esc(month)}" data-view="${esc(view)}">${currencyOptions(currency)}</select></label>
+        <div class="lm-money-views segment" aria-label="${t('Vistas de Dinero', 'Money views')}">
+          <button type="button" data-action="money-view" data-month="${esc(month)}" data-currency="${currency}" data-view="movements" aria-pressed="${!budgetView}">${t('Resumen', 'Summary')}</button>
+          <button type="button" data-action="money-view" data-month="${esc(month)}" data-currency="${currency}" data-view="budgets" aria-pressed="${budgetView}">${t('Presupuestos', 'Budgets')}</button>
         </div>
         <div class="card lm-money-month-picker">
-          <button class="icon-btn" type="button" data-action="money-month" data-month="${esc(month)}" data-view="${view}" data-step="-1" aria-label="Mes anterior">${icon('chevron-left', 19)}</button>
+          <button class="icon-btn" type="button" data-action="money-month" data-month="${esc(month)}" data-currency="${currency}" data-view="${view}" data-step="-1" aria-label="${t('Período anterior', 'Previous period')}">${icon('chevron-left', 19)}</button>
           <strong>${esc(label)}</strong>
-          <button class="icon-btn" type="button" data-action="money-month" data-month="${esc(month)}" data-view="${view}" data-step="1" aria-label="Mes siguiente">${icon('chevron-right', 19)}</button>
+          <button class="icon-btn" type="button" data-action="money-month" data-month="${esc(month)}" data-currency="${currency}" data-view="${view}" data-step="1" aria-label="${t('Período siguiente', 'Next period')}">${icon('chevron-right', 19)}</button>
         </div>
-        ${budgetView ? `<section class="lm-budget-section" aria-label="Presupuestos">
-          ${app.heading('Por categoría')}
-          ${budgets.length ? budgets.map(budgetCard).join('') : app.empty('target', 'Sin presupuestos este mes', 'Define un límite para una categoría de gastos.')}
-          <div class="lm-wide-action">${addButton('Nuevo presupuesto', 'budget-new', { month })}</div>
-        </section>` : `<section class="card lm-money-summary" aria-label="Resumen de ${esc(label)}">
+        ${budgetView ? `<section class="lm-budget-section" aria-label="${t('Presupuestos', 'Budgets')}">
+          ${app.heading(t('Por categoría', 'By category'))}
+          ${budgets.length ? budgets.map(budgetCard).join('') : app.empty('target', t('Sin presupuestos este mes', 'No budgets for this period'), t('Define un límite para una categoría de gastos.', 'Set a limit for an expense category.'))}
+          <div class="lm-wide-action">${addButton(t('Nuevo presupuesto', 'New budget'), 'budget-new', { month, currency })}</div>
+        </section>` : `<section class="card lm-money-summary" aria-label="${t('Resumen de', 'Summary for')} ${esc(label)}">
           <div class="lm-money-balance-head">
-            <div><div class="lm-money-label">Balance del mes</div><div class="lm-money-balance">${esc(app.currency(balance))}</div></div>
+            <div><div class="lm-money-label">${t('Balance del período', 'Period balance')}</div><div class="lm-money-balance">${esc(app.currency(balance, currency))}</div></div>
             <span class="lm-money-wallet" aria-hidden="true">${icon('wallet', 23)}</span>
           </div>
           <div class="lm-money-split">
-            <div><div class="lm-money-stat-label">${icon('arrow-down-left', 16)} Ingresos</div><div class="lm-money-stat-value">${esc(app.currency(income))}</div></div>
-            <div><div class="lm-money-stat-label">${icon('arrow-up-right', 16)} Gastos</div><div class="lm-money-stat-value">${esc(app.currency(expenses))}</div></div>
+            <div><div class="lm-money-stat-label">${icon('arrow-down-left', 16)} ${t('Ingresos', 'Income')}</div><div class="lm-money-stat-value">${esc(app.currency(income, currency))}</div></div>
+            <div><div class="lm-money-stat-label">${icon('arrow-up-right', 16)} ${t('Gastos', 'Expenses')}</div><div class="lm-money-stat-value">${esc(app.currency(expenses, currency))}</div></div>
           </div>
         </section>
-        <div class="lm-wide-action">${addButton('Registrar movimiento', 'movement-new', { month })}</div>
-        <section aria-label="Movimientos">
-          ${app.heading('Movimientos')}
-          ${movementRows ? `<div class="list-card lm-movements">${movementRows}</div>` : app.empty('receipt', 'Todavía no hay movimientos', 'Registra un ingreso o un gasto para comenzar.')}
+        <div class="lm-wide-action">${addButton(t('Registrar movimiento', 'Add transaction'), 'movement-new', { month, currency })}</div>
+        <section aria-label="${t('Movimientos', 'Transactions')}">
+          ${app.heading(t('Movimientos', 'Transactions'))}
+          ${movementRows ? `<div class="list-card lm-movements">${movementRows}</div>` : app.empty('receipt', t('Todavía no hay movimientos', 'No transactions yet'), t('Registra un ingreso o un gasto para comenzar.', 'Record income or an expense to get started.'))}
         </section>`}`,
     });
   });
 
-  app.action('money-view', ({ month, view }) => showMoney(month, view));
-  app.action('money-month', ({ month, step, view }) => showMoney(shiftMonth(month, Number(step)), view));
+  app.action('money-view', ({ month, view, currency }) => showMoney(month, view, currency));
+  app.action('money-month', ({ month, step, view, currency }) => showMoney(shiftMonth(month, Number(step)), view, currency));
+
+  function currencyOptions(currency) {
+    return SUPPORTED_CURRENCIES.map((code) => `<option value="${code}"${code === currency ? ' selected' : ''}>${code}</option>`).join('');
+  }
+
+  function currencyField(currency) {
+    return `<label class="field"><span>${t('Moneda', 'Currency')}</span><select name="currency" required>${currencyOptions(currency)}</select></label>`;
+  }
 
   function categoryOptions(type, category = '') {
     const labels = categories[type].includes(category) || !category ? categories[type] : [category, ...categories[type]];
     return `
-      <option value="" disabled${!category ? ' selected' : ''}>Selecciona una categoría</option>
-      ${labels.map((label) => `<option${category === label ? ' selected' : ''}>${esc(label)}</option>`).join('')}`;
+      <option value="" disabled${!category ? ' selected' : ''}>${t('Selecciona una categoría', 'Select a category')}</option>
+      ${labels.map((label) => `<option value="${esc(label)}"${category === label ? ' selected' : ''}>${esc(categoryLabel(label))}</option>`).join('')}`;
+  }
+
+  function categoryLabel(category) {
+    const translations = { 'Alimentación': 'Food', Transporte: 'Transport', Salud: 'Health', Casa: 'Home', Compras: 'Shopping', Ocio: 'Leisure', 'Otros gastos': 'Other expenses', Sueldo: 'Salary', 'Trabajo independiente': 'Freelance work', Reembolso: 'Refund', 'Otros ingresos': 'Other income' };
+    return translations[category] ? t(category, translations[category]) : category;
   }
 
   function amountField(label, cents = 0) {
-    return `<label class="field lm-money-input"><span>${label}</span><input name="amount" type="text" inputmode="decimal" pattern="([0-9]{1,9}([.,][0-9]{1,2})?|[.,][0-9]{1,2})" title="Usa hasta dos decimales, separados por punto o coma." placeholder="0.00" value="${cents ? (cents / 100).toFixed(2) : ''}" required></label>`;
+    return `<label class="field lm-money-input"><span>${label}</span><input name="amount" type="text" inputmode="decimal" pattern="([0-9]{1,9}([.,][0-9]{1,2})?|[.,][0-9]{1,2})" title="${t('Usa hasta dos decimales, separados por punto o coma.', 'Use up to two decimal places, separated by a dot or comma.')}" placeholder="0.00" value="${cents ? (cents / 100).toFixed(2) : ''}" required></label>`;
   }
 
   function amountCents(data, form) {
-    const cents = Math.round(Number(data.get('amount').replace(',', '.')) * 100);
-    if (Number.isSafeInteger(cents) && cents > 0) return cents;
-    app.toast('Ingresa un monto mayor a cero');
+    const amount = String(data.get('amount') ?? '').trim();
+    const cents = Math.round(Number(amount.replace(',', '.')) * 100);
+    if (/^(?:[0-9]{1,9}(?:[.,][0-9]{1,2})?|[.,][0-9]{1,2})$/.test(amount) && Number.isSafeInteger(cents) && cents > 0) return cents;
+    app.toast(t('Ingresa un monto mayor a cero', 'Enter an amount greater than zero'));
     form.elements.amount.focus();
     return null;
   }
 
-  function movementForm({ id, month = currentMonth() } = {}) {
+  function movementForm({ id, month = currentMonth(), currency: currencyParam } = {}) {
     const existing = app.state.movements.find((movement) => movement.id === id);
-    if (id && !existing) return missingRecord('Movimiento', 'money');
-    const defaultDate = month === currentMonth() ? app.today : `${month}-01`;
+    if (id && !existing) return missingRecord(t('Movimiento', 'Transaction'), 'money');
+    const currency = existing ? recordCurrency(existing) : normalizeCurrency(currencyParam, selectedCurrency());
+    const defaultDate = month === currentMonth() ? app.today : financialPeriodForMonth(month, settings().monthStartsOn).start;
     const { type, cents, category, date, memo } = existing || { type: 'expense', cents: 0, category: '', date: defaultDate, memo: '' };
     return app.page({
-      title: existing ? 'Editar movimiento' : 'Nuevo movimiento',
+      title: existing ? t('Editar movimiento', 'Edit transaction') : t('Nuevo movimiento', 'New transaction'),
       back: true,
       body: `
         <form class="form-grid lm-form" data-form="movement-save"${existing ? ` data-id="${esc(existing.id)}"` : ''}>
           <fieldset class="lm-type-field">
-            <legend>Tipo de movimiento</legend>
+            <legend>${t('Tipo de movimiento', 'Transaction type')}</legend>
             <div class="segment lm-money-type">
-              <label><input type="radio" name="type" value="expense" ${type === 'expense' ? 'checked' : ''}>${icon('arrow-up-right', 17)} Gasto</label>
-              <label><input type="radio" name="type" value="income" ${type === 'income' ? 'checked' : ''}>${icon('arrow-down-left', 17)} Ingreso</label>
+              <label><input type="radio" name="type" value="expense" ${type === 'expense' ? 'checked' : ''}>${icon('arrow-up-right', 17)} ${t('Gasto', 'Expense')}</label>
+              <label><input type="radio" name="type" value="income" ${type === 'income' ? 'checked' : ''}>${icon('arrow-down-left', 17)} ${t('Ingreso', 'Income')}</label>
             </div>
           </fieldset>
-          ${amountField('Monto (USD)', cents)}
-          <label class="field"><span>Categoría</span><select name="category" required>${categoryOptions(type, category)}</select></label>
-          <label class="field"><span>Fecha</span><input name="date" type="date" value="${esc(date)}" required></label>
-          <label class="field"><span>Descripción <small>(opcional)</small></span><input name="memo" type="text" value="${esc(memo || '')}" placeholder="Ej. Supermercado" maxlength="100"></label>
+          ${currencyField(currency)}
+          ${amountField(t('Monto', 'Amount'), cents)}
+          <label class="field"><span>${t('Categoría', 'Category')}</span><select name="category" required>${categoryOptions(type, category)}</select></label>
+          <label class="field"><span>${t('Fecha', 'Date')}</span><input name="date" type="date" value="${esc(date)}" required></label>
+          <label class="field"><span>${t('Descripción', 'Description')} <small>${t('(opcional)', '(optional)')}</small></span><input name="memo" type="text" value="${esc(memo || '')}" placeholder="${t('Ej. Supermercado', 'E.g. Supermarket')}" maxlength="100"></label>
           <div class="form-actions lm-form-actions">
-            <button class="btn btn-primary" type="submit">Guardar movimiento</button>
-            <button class="btn btn-secondary" type="button" data-action="money-notes-back">Cancelar</button>
+            <button class="btn btn-primary" type="submit">${t('Guardar movimiento', 'Save transaction')}</button>
+            <button class="btn btn-secondary" type="button" data-action="money-notes-back">${t('Cancelar', 'Cancel')}</button>
           </div>
-          ${existing ? `<button class="btn btn-text lm-delete-trigger" type="button" data-action="movement-delete-open">${icon('trash', 18)} Eliminar movimiento</button>` : ''}
+          ${existing ? `<button class="btn btn-text lm-delete-trigger" type="button" data-action="movement-delete-open">${icon('trash', 18)} ${t('Eliminar movimiento', 'Delete transaction')}</button>` : ''}
         </form>
         ${existing ? `
           <dialog class="lm-delete-dialog" id="lm-delete-movement" aria-labelledby="lm-delete-title">
             <div class="lm-delete-symbol" aria-hidden="true">${icon('trash', 22)}</div>
-            <h2 id="lm-delete-title">¿Eliminar movimiento?</h2>
-            <p>${esc(memo || category)} · ${esc(app.currency(cents))}</p>
+            <h2 id="lm-delete-title">${t('¿Eliminar movimiento?', 'Delete transaction?')}</h2>
+            <p>${esc(memo || category)} · ${esc(app.currency(cents, currency))}</p>
             <div class="form-actions lm-form-actions">
-              <button type="button" class="btn btn-danger" data-action="movement-delete-confirm" data-id="${esc(existing.id)}">Eliminar</button>
-              <button type="button" class="btn btn-secondary" data-action="movement-delete-cancel" autofocus>Cancelar</button>
+              <button type="button" class="btn btn-danger" data-action="movement-delete-confirm" data-id="${esc(existing.id)}">${t('Eliminar', 'Delete')}</button>
+              <button type="button" class="btn btn-secondary" data-action="movement-delete-cancel" autofocus>${t('Cancelar', 'Cancel')}</button>
             </div>
           </dialog>` : ''}`,
     });
@@ -235,13 +265,17 @@ export function registerMoneyNotes(app) {
     return app.page({
       title: kind,
       back: true,
-      body: app.empty('search', 'No se encontró', 'Es posible que este elemento se haya eliminado.', `<button class="btn btn-secondary" ${nav(route)}>Volver a la lista</button>`),
+      body: app.empty('search', t('No se encontró', 'Not found'), t('Es posible que este elemento se haya eliminado.', 'This item may have been deleted.'), `<button class="btn btn-secondary" ${nav(route)}>${t('Volver a la lista', 'Back to list')}</button>`),
     });
   }
 
   app.register('movement-new', movementForm);
   app.register('movement-edit', movementForm);
   document.addEventListener('change', ({ target }) => {
+    if (target.matches?.('[data-money-currency]')) {
+      showMoney(target.dataset.month, target.dataset.view, normalizeCurrency(target.value, selectedCurrency()));
+      return;
+    }
     if (target.name !== 'type' || target.form?.dataset.form !== 'movement-save') return;
     target.form.elements.category.innerHTML = categoryOptions(target.value);
   });
@@ -251,52 +285,58 @@ export function registerMoneyNotes(app) {
   app.action('movement-delete-confirm', ({ id }) => {
     const index = app.state.movements.findIndex((movement) => movement.id === id);
     if (index === -1) return;
-    const month = app.state.movements[index].date.slice(0, 7);
+    const removed = app.state.movements[index];
+    const month = financialPeriod(removed.date, settings().monthStartsOn).key;
     app.state.movements.splice(index, 1);
-    showMoney(month, 'movements');
-    app.save('Movimiento eliminado');
+    showMoney(month, 'movements', recordCurrency(removed));
+    app.save(t('Movimiento eliminado', 'Transaction deleted'));
   });
 
   app.form('movement-save', (data, form) => {
     const cents = amountCents(data, form);
     if (cents === null) return;
+    const existing = app.state.movements.find((movement) => movement.id === form.dataset.id);
+    const currency = normalizeCurrency(data.get('currency'), existing ? recordCurrency(existing) : selectedCurrency());
     const record = {
       id: form.dataset.id || app.id(),
       type: data.get('type'),
       cents,
+      currency,
       category: data.get('category'),
       date: data.get('date'),
       memo: data.get('memo').trim(),
     };
     updateRecord(app.state.movements, record);
-    showMoney(record.date.slice(0, 7), 'movements');
-    app.save('Movimiento guardado');
+    showMoney(financialPeriod(record.date, settings().monthStartsOn).key, 'movements', currency);
+    app.save(t('Movimiento guardado', 'Transaction saved'));
   });
 
-  function budgetForm({ id, month = currentMonth() } = {}) {
+  function budgetForm({ id, month = currentMonth(), currency: currencyParam } = {}) {
     const existing = app.state.budgets.find((budget) => budget.id === id);
-    if (id && !existing) return missingRecord('Presupuesto', 'money');
+    if (id && !existing) return missingRecord(t('Presupuesto', 'Budget'), 'money');
     const period = existing?.month ?? month;
     const category = existing?.category ?? '';
+    const currency = existing ? recordCurrency(existing) : normalizeCurrency(currencyParam, selectedCurrency());
     return app.page({
-      title: existing ? 'Editar presupuesto' : 'Nuevo presupuesto',
-      subtitle: app.date(`${period}-01`, 'month'),
+      title: existing ? t('Editar presupuesto', 'Edit budget') : t('Nuevo presupuesto', 'New budget'),
+      subtitle: labelPeriod(period),
       back: true,
       body: `<form class="form-grid lm-form" data-form="budget-save" data-month="${esc(period)}" data-id="${esc(id)}">
-        <label class="field"><span>Categoría de gasto</span><select name="category" required>${categoryOptions('expense', category)}</select></label>
-        ${amountField('Límite mensual (USD)', existing?.limit)}
+        <label class="field"><span>${t('Categoría de gasto', 'Expense category')}</span><select name="category" required>${categoryOptions('expense', category)}</select></label>
+        ${currencyField(currency)}
+        ${amountField(t('Límite del período', 'Period limit'), existing?.limit)}
         <div class="form-actions lm-form-actions">
-          <button class="btn btn-primary" type="submit">Guardar presupuesto</button>
-          <button class="btn btn-secondary" type="button" data-action="money-notes-back">Cancelar</button>
+          <button class="btn btn-primary" type="submit">${t('Guardar presupuesto', 'Save budget')}</button>
+          <button class="btn btn-secondary" type="button" data-action="money-notes-back">${t('Cancelar', 'Cancel')}</button>
         </div>
-        ${existing ? `<button class="btn btn-text lm-delete-trigger" type="button" data-action="budget-delete-open">${icon('trash', 18)} Eliminar presupuesto</button>` : ''}
+        ${existing ? `<button class="btn btn-text lm-delete-trigger" type="button" data-action="budget-delete-open">${icon('trash', 18)} ${t('Eliminar presupuesto', 'Delete budget')}</button>` : ''}
       </form>
       ${existing ? `<dialog class="lm-delete-dialog" id="lm-delete-budget" aria-labelledby="lm-delete-budget-title">
         <div class="lm-delete-symbol" aria-hidden="true">${icon('trash', 22)}</div>
-        <h2 id="lm-delete-budget-title">¿Eliminar presupuesto?</h2><p>${esc(category)} · ${esc(app.currency(existing.limit))}</p>
+        <h2 id="lm-delete-budget-title">${t('¿Eliminar presupuesto?', 'Delete budget?')}</h2><p>${esc(category)} · ${esc(app.currency(existing.limit, currency))}</p>
         <div class="form-actions lm-form-actions">
-          <button type="button" class="btn btn-danger" data-action="budget-delete-confirm" data-id="${esc(id)}">Eliminar</button>
-          <button type="button" class="btn btn-secondary" data-action="budget-delete-cancel" autofocus>Cancelar</button>
+          <button type="button" class="btn btn-danger" data-action="budget-delete-confirm" data-id="${esc(id)}">${t('Eliminar', 'Delete')}</button>
+          <button type="button" class="btn btn-secondary" data-action="budget-delete-cancel" autofocus>${t('Cancelar', 'Cancel')}</button>
         </div>
       </dialog>` : ''}`,
     });
@@ -309,14 +349,16 @@ export function registerMoneyNotes(app) {
     if (limit === null) return;
     const { id, month } = form.dataset;
     const category = data.get('category');
-    if (app.state.budgets.some((budget) => budget.id !== id && budget.month === month && budget.category === category)) {
-      app.toast('Esta categoría ya tiene presupuesto en el mes');
+    const existing = app.state.budgets.find((budget) => budget.id === id);
+    const currency = normalizeCurrency(data.get('currency'), existing ? recordCurrency(existing) : selectedCurrency());
+    if (app.state.budgets.some((budget) => budget.id !== id && budget.month === month && budget.category === category && recordCurrency(budget) === currency)) {
+      app.toast(t('Esta categoría ya tiene presupuesto en el mes', 'This category already has a budget for the period'));
       form.elements.category.focus();
       return;
     }
-    updateRecord(app.state.budgets, { id: id || app.id(), month, category, limit });
-    showMoney(month, 'budgets');
-    app.save('Presupuesto guardado');
+    updateRecord(app.state.budgets, { id: id || app.id(), month, category, limit, currency });
+    showMoney(month, 'budgets', currency);
+    app.save(t('Presupuesto guardado', 'Budget saved'));
   });
   app.action('budget-delete-open', () => document.getElementById('lm-delete-budget').showModal());
   app.action('budget-delete-cancel', () => document.getElementById('lm-delete-budget').close());
@@ -324,8 +366,8 @@ export function registerMoneyNotes(app) {
     const index = app.state.budgets.findIndex((budget) => budget.id === id);
     if (index === -1) return;
     const [removed] = app.state.budgets.splice(index, 1);
-    showMoney(removed.month, 'budgets');
-    app.save('Presupuesto eliminado');
+    showMoney(removed.month, 'budgets', recordCurrency(removed));
+    app.save(t('Presupuesto eliminado', 'Budget deleted'));
   });
 
   function tagButton(tag, variant = '') {
@@ -342,11 +384,11 @@ export function registerMoneyNotes(app) {
     });
     if (!notes.length) {
       return noteQuery.trim()
-        ? app.empty('search', 'No encontramos notas', 'Prueba con otra palabra o etiqueta.')
-        : app.empty('notebook', 'Tu próxima idea va aquí', 'Crea una nota para guardar lo que quieras recordar.');
+        ? app.empty('search', t('No encontramos notas', 'No notes found'), t('Prueba con otra palabra o etiqueta.', 'Try another word or tag.'))
+        : app.empty('notebook', t('Tu próxima idea va aquí', 'Your next idea goes here'), t('Crea una nota para guardar lo que quieras recordar.', 'Create a note to save what you want to remember.'));
     }
     return `
-      <p class="lm-results-count">${notes.length} ${notes.length === 1 ? 'nota' : 'notas'}</p>
+      <p class="lm-results-count">${notes.length} ${notes.length === 1 ? t('nota', 'note') : t('notas', 'notes')}</p>
       <div class="lm-notes-list">
         ${notes.map((note) => `
           <article class="card lm-note-card">
@@ -354,11 +396,11 @@ export function registerMoneyNotes(app) {
               <span class="leading lm-note-symbol">${icon('notebook', 19)}</span>
               <span class="lm-note-copy">
                 <span class="row-title">${esc(note.title)}</span>
-                <span class="lm-note-excerpt">${esc(note.content || 'Sin contenido')}</span>
+                <span class="lm-note-excerpt">${esc(note.content || t('Sin contenido', 'No content'))}</span>
               </span>
               <span class="lm-note-chevron">${icon('chevron-right', 16)}</span>
             </button>
-            ${note.tags.length ? `<div class="lm-note-card-tags" aria-label="Etiquetas">${note.tags.map((tag) => tagButton(tag, 'lm-tag-small')).join('')}</div>` : ''}
+            ${note.tags.length ? `<div class="lm-note-card-tags" aria-label="${t('Etiquetas', 'Tags')}">${note.tags.map((tag) => tagButton(tag, 'lm-tag-small')).join('')}</div>` : ''}
           </article>`).join('')}
       </div>`;
   }
@@ -369,20 +411,20 @@ export function registerMoneyNotes(app) {
       for (const tag of note.tags) tags.set(normalize(tag), tag);
     }
     if (!tags.size) return '';
-    return [...tags.values()].sort((a, b) => a.localeCompare(b, 'es')).map((tag) => tagButton(tag)).join('');
+    return [...tags.values()].sort((a, b) => a.localeCompare(b, app.locale ?? 'es')).map((tag) => tagButton(tag)).join('');
   }
 
   app.register('notes', () => app.page({
-    title: 'Notas',
+    title: t('Notas', 'Notes'),
     body: `
-      <div class="lm-note-search" role="search" aria-label="Buscar notas">
+      <div class="lm-note-search" role="search" aria-label="${t('Buscar notas', 'Search notes')}">
         ${icon('search', 20)}
-        <input type="search" id="lm-note-search" aria-label="Buscar por texto o etiqueta" placeholder="Buscar por texto o etiqueta" value="${esc(noteQuery)}" autocomplete="off">
-        <button type="button" class="icon-btn lm-clear-search" data-action="notes-clear-search" aria-label="Limpiar búsqueda"${noteQuery ? '' : ' hidden'}>${icon('x', 18)}</button>
+        <input type="search" id="lm-note-search" aria-label="${t('Buscar por texto o etiqueta', 'Search text or tag')}" placeholder="${t('Buscar por texto o etiqueta', 'Search text or tag')}" value="${esc(noteQuery)}" autocomplete="off">
+        <button type="button" class="icon-btn lm-clear-search" data-action="notes-clear-search" aria-label="${t('Limpiar búsqueda', 'Clear search')}"${noteQuery ? '' : ' hidden'}>${icon('x', 18)}</button>
       </div>
-      <div class="lm-note-filters" id="lm-note-filters" aria-label="Filtrar por etiqueta">${noteTagList()}</div>
-      <div class="lm-wide-action">${addButton('Escribir nota', 'note-new')}</div>
-      <section id="lm-note-results" aria-label="Lista de notas" aria-live="polite">${renderNoteResults()}</section>`,
+      <div class="lm-note-filters" id="lm-note-filters" aria-label="${t('Filtrar por etiqueta', 'Filter by tag')}">${noteTagList()}</div>
+      <div class="lm-wide-action">${addButton(t('Escribir nota', 'Write note'), 'note-new')}</div>
+      <section id="lm-note-results" aria-label="${t('Lista de notas', 'Notes list')}" aria-live="polite">${renderNoteResults()}</section>`,
   }));
 
   function updateNoteSearch(focusSearch = false) {
@@ -417,19 +459,19 @@ export function registerMoneyNotes(app) {
 
   function noteForm({ id } = {}) {
     const existing = app.state.notes.find((note) => note.id === id);
-    if (id && !existing) return missingRecord('Nota', 'notes');
+    if (id && !existing) return missingRecord(t('Nota', 'Note'), 'notes');
     const { title, content, tags } = existing || { title: '', content: '', tags: [] };
     return app.page({
-      title: existing ? 'Editar nota' : 'Nueva nota',
+      title: existing ? t('Editar nota', 'Edit note') : t('Nueva nota', 'New note'),
       back: true,
       body: `
         <form class="form-grid lm-form" data-form="note-save"${existing ? ` data-id="${esc(existing.id)}"` : ''}>
-          <label class="field"><span>Título</span><input name="title" type="text" maxlength="120" placeholder="Título de la nota" value="${esc(title)}" required></label>
-          <label class="field"><span>Contenido</span><textarea name="content" rows="8" placeholder="Escribe lo que quieras recordar…">${esc(content)}</textarea></label>
-          <label class="field"><span>Etiquetas</span><input name="tags" type="text" maxlength="180" placeholder="Ej. Ideas, Personal" value="${esc(tags.join(', '))}" aria-describedby="lm-tag-hint"><small id="lm-tag-hint">Separa las etiquetas con comas.</small></label>
+          <label class="field"><span>${t('Título', 'Title')}</span><input name="title" type="text" maxlength="120" placeholder="${t('Título de la nota', 'Note title')}" value="${esc(title)}" required></label>
+          <label class="field"><span>${t('Contenido', 'Content')}</span><textarea name="content" rows="8" placeholder="${t('Escribe lo que quieras recordar…', 'Write what you want to remember…')}">${esc(content)}</textarea></label>
+          <label class="field"><span>${t('Etiquetas', 'Tags')}</span><input name="tags" type="text" maxlength="180" placeholder="${t('Ej. Ideas, Personal', 'E.g. Ideas, Personal')}" value="${esc(tags.join(', '))}" aria-describedby="lm-tag-hint"><small id="lm-tag-hint">${t('Separa las etiquetas con comas.', 'Separate tags with commas.')}</small></label>
           <div class="form-actions lm-form-actions">
-            <button class="btn btn-primary" type="submit">Guardar nota</button>
-            <button class="btn btn-secondary" type="button" data-action="money-notes-back">Cancelar</button>
+            <button class="btn btn-primary" type="submit">${t('Guardar nota', 'Save note')}</button>
+            <button class="btn btn-secondary" type="button" data-action="money-notes-back">${t('Cancelar', 'Cancel')}</button>
           </div>
         </form>`,
     });
@@ -440,7 +482,7 @@ export function registerMoneyNotes(app) {
   app.form('note-save', (data, form) => {
     const title = data.get('title').trim();
     if (!title) {
-      app.toast('Escribe un título para la nota');
+      app.toast(t('Escribe un título para la nota', 'Enter a title for the note'));
       form.elements.title.focus();
       return;
     }
@@ -456,6 +498,6 @@ export function registerMoneyNotes(app) {
     noteQuery = '';
     noteTag = '';
     app.go('notes', {}, { replace: true });
-    app.save('Nota guardada');
+    app.save(t('Nota guardada', 'Note saved'));
   });
 }

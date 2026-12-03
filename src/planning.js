@@ -1,4 +1,3 @@
-const weekdayLabels = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const doseLabels = { pending: 'Pendiente', taken: 'Tomada', omitted: 'Omitida' };
 const doseKey = (id, date, time) => [id, date, time].join('|');
 const midnight = (date) => new Date(`${date}T00:00:00Z`);
@@ -25,8 +24,17 @@ function shiftMonth(day, amount) {
   return iso(date);
 }
 
-function weekStart(day) {
-  return shiftDate(day, -((midnight(day).getUTCDay() + 6) % 7));
+export function weekStart(day, startsOn = 1) {
+  const first = [0, 1, 6].includes(Number(startsOn)) ? Number(startsOn) : 1;
+  return shiftDate(day, -((midnight(day).getUTCDay() - first + 7) % 7));
+}
+
+export function sortCalendarEntries(entries, sort = 'time', locale = 'es-EC') {
+  const title = (a, b) => a.title.localeCompare(b.title, locale);
+  const time = (a, b) => (a.time ?? '').localeCompare(b.time ?? '');
+  const type = (a, b) => a.kind.localeCompare(b.kind);
+  const primary = sort === 'title' ? title : sort === 'type' ? type : time;
+  return [...entries].sort((a, b) => primary(a, b) || time(a, b) || type(a, b) || title(a, b));
 }
 
 function scheduleForDay(medication, day) {
@@ -55,9 +63,11 @@ export function seedPlanning(today) {
 
 export function registerPlanning(app) {
   const { esc, icon, nav } = app;
+  const t = (es, en) => app.t ? app.t(es, en) : es;
+  const settings = () => app.settings ?? app.state.settings ?? {};
   const opening = (name, label, params = {}) => `<button class="btn btn-secondary" type="button" ${nav(name, params)}>${icon('plus', 16)} ${label}</button>`;
-  const cancel = '<button class="btn btn-text" type="button" data-action="planning-back">Cancelar</button>';
-  const formActions = (save) => `<div class="form-actions">${cancel}<button class="btn btn-primary" type="submit">${save}</button></div>`;
+  const cancel = () => `<button class="btn btn-text" type="button" data-action="planning-back">${t('Cancelar', 'Cancel')}</button>`;
+  const formActions = (save) => `<div class="form-actions">${cancel()}<button class="btn btn-primary" type="submit">${save}</button></div>`;
 
   function doseList(day) {
     return app.state.medication.flatMap((medication) => {
@@ -66,7 +76,7 @@ export function registerPlanning(app) {
         id: medication.id, name: schedule.name, dose: schedule.dose, time, date: day,
         status: app.state.medicationLog[doseKey(medication.id, day, time)] ?? 'pending',
       })) : [];
-    }).sort((first, second) => first.time.localeCompare(second.time) || first.name.localeCompare(second.name, 'es'));
+    }).sort((first, second) => first.time.localeCompare(second.time) || first.name.localeCompare(second.name, app.locale ?? 'es-EC'));
   }
 
   app.pendingMedicationDoses = () => doseList(app.today).filter((entry) => entry.status === 'pending');
@@ -81,7 +91,7 @@ export function registerPlanning(app) {
     } else {
       app.state.medicationLog[key] = status;
     }
-    app.save(status === 'taken' ? 'Toma confirmada' : status === 'omitted' ? 'Toma marcada como omitida' : 'Toma marcada como pendiente');
+    app.save(status === 'taken' ? t('Toma confirmada', 'Dose confirmed') : status === 'omitted' ? t('Toma marcada como omitida', 'Dose marked as skipped') : t('Toma marcada como pendiente', 'Dose marked as pending'));
     app.render();
   });
 
@@ -94,33 +104,33 @@ export function registerPlanning(app) {
       <div class="planning-dose-main">
         <span class="leading aqua">${icon('pill', 19)}</span>
         <span class="row-copy"><strong class="row-title">${esc(entry.name)}</strong><span class="row-meta">${esc(info)}</span></span>
-        <span class="planning-status ${entry.status}">${doseLabels[entry.status]}</span>
+        <span class="planning-status ${entry.status}">${t(doseLabels[entry.status], { pending: 'Pending', taken: 'Taken', omitted: 'Skipped' }[entry.status])}</span>
       </div>
       ${actions ? `<div class="planning-dose-actions">${entry.status === 'pending'
-        ? update('omitted', 'Omitir', 'btn-text') + update('taken', 'Confirmar toma', 'btn-secondary')
-        : update('pending', 'Volver a pendiente', 'btn-text')}</div>` : ''}
+        ? update('omitted', t('Omitir', 'Skip'), 'btn-text') + update('taken', t('Confirmar toma', 'Confirm dose'), 'btn-secondary')
+        : update('pending', t('Volver a pendiente', 'Mark pending'), 'btn-text')}</div>` : ''}
     </article>`;
   }
 
   function medicationOverview() {
     const today = doseList(app.today);
     const progress = today.filter((entry) => entry.status === 'taken').length;
-    return `<section>${app.heading('Tomas de hoy', today.length ? `${progress} de ${today.length} confirmadas` : '')}
+    return `<section>${app.heading(t('Tomas de hoy', 'Today’s doses'), today.length ? t(`${progress} de ${today.length} confirmadas`, `${progress} of ${today.length} confirmed`) : '')}
       ${today.length ? `<div class="list-card planning-doses">${today.map((entry) => doseRow(entry, true)).join('')}</div>`
-        : app.empty('pill', 'Hoy no tienes tomas programadas', 'Agrega un horario diario para verlo en Hoy.')}</section>
-      <section>${app.heading('Horarios diarios')}
+        : app.empty('pill', t('Hoy no tienes tomas programadas', 'No doses scheduled today'), t('Agrega un horario diario para verlo en Hoy.', 'Add a daily schedule to see it in Today.'))}</section>
+      <section>${app.heading(t('Horarios diarios', 'Daily schedules'))}
         ${app.state.medication.length ? `<div class="list-card">${app.state.medication.map((item) => {
           const current = scheduleForDay(item, app.today);
           const later = item.schedules.at(-1);
           const schedule = current ?? later;
-          const scheduleLabel = schedule.times.join(' y ');
-          const change = current !== later ? ` · Cambio desde ${app.date(later.start)}` : schedule.start > app.today ? ` · Desde ${app.date(schedule.start)}` : '';
+          const scheduleLabel = schedule.times.join(t(' y ', ' and '));
+          const change = current !== later ? ` · ${t('Cambio desde', 'Changes from')} ${app.date(later.start)}` : schedule.start > app.today ? ` · ${t('Desde', 'From')} ${app.date(schedule.start)}` : '';
           return `<button class="list-row" type="button" ${nav('medication-edit', { id: item.id })}>
             <span class="leading aqua">${icon('clock', 19)}</span><span class="row-copy">
               <strong class="row-title">${esc(schedule.name)}</strong><span class="row-meta">${esc(scheduleLabel + change)}</span>
             </span>${icon('edit', 17)}</button>`;
-        }).join('')}</div>` : app.empty('clock', 'Aún no tienes horarios', 'Usa Nuevo horario para programar una toma diaria.')}</section>
-      <p class="planning-hint">${icon('bell', 16)} <span>Consulta tus tomas pendientes en Hoy. Los avisos del teléfono todavía no están activados.</span></p>`;
+        }).join('')}</div>` : app.empty('clock', t('Aún no tienes horarios', 'No schedules yet'), t('Usa Nuevo horario para programar una toma diaria.', 'Use New schedule to plan a daily dose.'))}</section>
+      <p class="planning-hint">${icon('bell', 16)} <span>${t('Consulta tus tomas pendientes en Hoy. Los avisos del teléfono todavía no están activados.', 'Check your pending doses in Today. Phone alerts are not enabled yet.')}</span></p>`;
   }
 
   function medicationHistory(end) {
@@ -130,18 +140,18 @@ export function registerPlanning(app) {
     const later = end < app.today;
     const start = app.date(days[6]);
     const last = app.date(end);
-    return `<section>${app.heading('Historial de tomas')}
-      <div class="planning-stepper"><button class="icon-btn" type="button" aria-label="Siete días anteriores"
+    return `<section>${app.heading(t('Historial de tomas', 'Dose history'))}
+      <div class="planning-stepper"><button class="icon-btn" type="button" aria-label="${t('Siete días anteriores', 'Previous seven days')}"
         data-action="medication-view" data-tab="history" data-end="${shiftDate(end, -7)}" ${earlier ? '' : 'disabled'}>${icon('chevron-left', 19)}</button>
         <strong>${esc(`${start} – ${last}`)}</strong>
-        <button class="icon-btn" type="button" aria-label="Siete días siguientes"
+        <button class="icon-btn" type="button" aria-label="${t('Siete días siguientes', 'Next seven days')}"
         data-action="medication-view" data-tab="history" data-end="${shiftDate(end, 7)}" ${later ? '' : 'disabled'}>${icon('chevron-right', 19)}</button></div>
       <div class="planning-history stack">${days.map((day) => {
         const entries = doseList(day);
         if (!entries.length) return '';
-        return `<section class="planning-history-day"><h3>${day === app.today ? 'Hoy' : esc(app.date(day, 'full'))}</h3>
+        return `<section class="planning-history-day"><h3>${day === app.today ? t('Hoy', 'Today') : esc(app.date(day, 'full'))}</h3>
           <div class="list-card planning-doses">${entries.map((entry) => doseRow(entry, false)).join('')}</div></section>`;
-      }).join('') || app.empty('history', 'Sin tomas en estas fechas', 'Las tomas diarias programadas aparecen aquí.')}</div>
+      }).join('') || app.empty('history', t('Sin tomas en estas fechas', 'No doses on these dates'), t('Las tomas diarias programadas aparecen aquí.', 'Scheduled daily doses appear here.'))}</div>
     </section>`;
   }
 
@@ -149,13 +159,13 @@ export function registerPlanning(app) {
     const history = tab === 'history';
     const endDate = isDay(end) && end <= app.today ? end : app.today;
     return app.page({
-      title: 'Medicación',
-      subtitle: 'Horarios y seguimiento de tomas.',
-      actions: opening('medication-new', 'Nuevo horario'),
+      title: t('Medicación', 'Medication'),
+      subtitle: t('Horarios y seguimiento de tomas.', 'Schedules and dose tracking.'),
+      actions: opening('medication-new', t('Nuevo horario', 'New schedule')),
       body: `<div class="stack planning-medication">
-        <div class="segment" role="group" aria-label="Vistas de medicación">
-          <button type="button" data-action="medication-view" data-tab="today" aria-pressed="${!history}">Tomas de hoy</button>
-          <button type="button" data-action="medication-view" data-tab="history" aria-pressed="${history}">Historial</button>
+        <div class="segment" role="group" aria-label="${t('Vistas de medicación', 'Medication views')}">
+          <button type="button" data-action="medication-view" data-tab="today" aria-pressed="${!history}">${t('Tomas de hoy', 'Today’s doses')}</button>
+          <button type="button" data-action="medication-view" data-tab="history" aria-pressed="${history}">${t('Historial', 'History')}</button>
         </div>${history ? medicationHistory(endDate) : medicationOverview()}
       </div>`,
     });
@@ -163,9 +173,9 @@ export function registerPlanning(app) {
   app.action('medication-view', ({ tab, end }) => app.go('medication', { tab, end }, { replace: true }));
 
   function timeField(value, index) {
-    return `<div class="planning-time-row"><label class="field"><span class="planning-time-label">Hora ${index + 1}</span>
+    return `<div class="planning-time-row"><label class="field"><span class="planning-time-label">${t('Hora', 'Time')} ${index + 1}</span>
       <input type="time" name="times" required value="${esc(value)}"></label>
-      <button class="icon-btn" type="button" data-action="planning-remove-time" aria-label="Quitar hora ${index + 1}">${icon('x', 18)}</button></div>`;
+      <button class="icon-btn" type="button" data-action="planning-remove-time" aria-label="${t('Quitar hora', 'Remove time')} ${index + 1}">${icon('x', 18)}</button></div>`;
   }
 
   function medicationForm(medication) {
@@ -173,18 +183,18 @@ export function registerPlanning(app) {
     const earliest = medication && scheduleForDay(medication, app.today) ? shiftDate(app.today, 1) : app.today;
     const start = schedule.start < earliest ? earliest : schedule.start;
     return app.page({
-      title: medication ? 'Editar horario diario' : 'Nuevo horario diario',
-      subtitle: medication ? 'La edición se aplica desde la fecha elegida.' : 'Programa una o más horas que se repitan cada día.',
+      title: medication ? t('Editar horario diario', 'Edit daily schedule') : t('Nuevo horario diario', 'New daily schedule'),
+      subtitle: medication ? t('La edición se aplica desde la fecha elegida.', 'Changes apply from the selected date.') : t('Programa una o más horas que se repitan cada día.', 'Schedule one or more times to repeat each day.'),
       body: `<form class="card form-grid planning-form" data-form="planning-medication">
         <input type="hidden" name="id" value="${esc(medication?.id ?? '')}">
-        <label class="field"><span>Nombre de la medicación</span><input name="name" type="text" maxlength="90" required value="${esc(schedule.name)}" placeholder="Ej. Medicación diaria"></label>
-        <label class="field"><span>Indicaciones <small>(opcional)</small></span><input name="dose" type="text" maxlength="120" value="${esc(schedule.dose)}" placeholder="Ej. Toma habitual"></label>
-        <label class="field"><span>Fecha de inicio</span><input name="start" type="date" min="${earliest}" required value="${esc(start)}"></label>
+        <label class="field"><span>${t('Nombre de la medicación', 'Medication name')}</span><input name="name" type="text" maxlength="90" required value="${esc(schedule.name)}" placeholder="${t('Ej. Medicación diaria', 'E.g. Daily medication')}"></label>
+        <label class="field"><span>${t('Indicaciones', 'Instructions')} <small>${t('(opcional)', '(optional)')}</small></span><input name="dose" type="text" maxlength="120" value="${esc(schedule.dose)}" placeholder="${t('Ej. Toma habitual', 'E.g. Usual dose')}"></label>
+        <label class="field"><span>${t('Fecha de inicio', 'Start date')}</span><input name="start" type="date" min="${earliest}" required value="${esc(start)}"></label>
         <fieldset class="planning-times">
-          <legend>Horas de toma</legend>
+          <legend>${t('Horas de toma', 'Dose times')}</legend>
           <div class="planning-time-fields">${schedule.times.map(timeField).join('')}</div>
-          <button class="btn btn-text" type="button" data-action="planning-add-time">${icon('plus', 16)} Añadir hora</button>
-        </fieldset>${formActions('Guardar horario')}
+          <button class="btn btn-text" type="button" data-action="planning-add-time">${icon('plus', 16)} ${t('Añadir hora', 'Add time')}</button>
+        </fieldset>${formActions(t('Guardar horario', 'Save schedule'))}
       </form>`,
     });
   }
@@ -192,9 +202,9 @@ export function registerPlanning(app) {
   function indexTimeFields(container) {
     const rows = [...container.querySelectorAll('.planning-time-row')];
     rows.forEach((row, index) => {
-      row.querySelector('.planning-time-label').textContent = `Hora ${index + 1}`;
+      row.querySelector('.planning-time-label').textContent = `${t('Hora', 'Time')} ${index + 1}`;
       const button = row.querySelector('button');
-      button.setAttribute('aria-label', `Quitar hora ${index + 1}`);
+      button.setAttribute('aria-label', `${t('Quitar hora', 'Remove time')} ${index + 1}`);
       button.disabled = rows.length === 1;
     });
   }
@@ -202,7 +212,7 @@ export function registerPlanning(app) {
   app.register('medication-new', () => medicationForm());
   app.register('medication-edit', ({ id }) => {
     const item = app.state.medication.find((medication) => medication.id === id);
-    return item ? medicationForm(item) : app.page({ title: 'Horario no disponible', body: app.empty('pill', 'Horario no disponible', 'Vuelve a Medicación para ver tus horarios.') });
+    return item ? medicationForm(item) : app.page({ title: t('Horario no disponible', 'Schedule unavailable'), body: app.empty('pill', t('Horario no disponible', 'Schedule unavailable'), t('Vuelve a Medicación para ver tus horarios.', 'Return to Medication to view your schedules.')) });
   });
   app.action('planning-add-time', (_, button) => {
     const container = button.closest('fieldset').querySelector('.planning-time-fields');
@@ -229,11 +239,11 @@ export function registerPlanning(app) {
     if (id && !item) return;
     const minimum = item && scheduleForDay(item, app.today) ? shiftDate(app.today, 1) : app.today;
     if (!name || !isDay(start) || start < minimum || !times.length || !times.every(isTime)) {
-      app.toast('Revisa el nombre, la fecha y las horas.');
+      app.toast(t('Revisa el nombre, la fecha y las horas.', 'Check the name, date and times.'));
       return;
     }
     if (new Set(times).size !== times.length) {
-      app.toast('Selecciona una hora distinta para cada toma.');
+      app.toast(t('Selecciona una hora distinta para cada toma.', 'Choose a different time for each dose.'));
       return;
     }
     const schedule = { name, dose, start, times: times.toSorted() };
@@ -243,28 +253,27 @@ export function registerPlanning(app) {
       app.state.medication.push({ id: app.id(), schedules: [schedule] });
     }
     app.go('medication', {}, { replace: true });
-    app.save('Horario guardado');
+    app.save(t('Horario guardado', 'Schedule saved'));
   });
 
   app.calendarEntries = (day) => {
     const chosenEvents = app.state.calendarEvents.filter((entry) => entry.date === day).map((entry) => ({
       id: entry.id, title: entry.title, time: entry.time, description: entry.notes, date: day,
-      detail: entry.important ? 'Fecha importante' : 'Evento', kind: 'event', route: 'event-edit', params: { id: entry.id },
+      detail: entry.important ? t('Fecha importante', 'Important date') : t('Evento', 'Event'), kind: 'event', route: 'event-edit', params: { id: entry.id },
     }));
     const chosenReminders = app.state.reminders.filter((entry) => entry.date === day).map((entry) => ({
       id: entry.id, title: entry.title, time: entry.time, date: day,
-      detail: entry.completed ? 'Recordatorio completado' : 'Recordatorio', kind: 'reminder', route: 'reminder-edit', params: { id: entry.id },
+      detail: entry.completed ? t('Recordatorio completado', 'Completed reminder') : t('Recordatorio', 'Reminder'), kind: 'reminder', route: 'reminder-edit', params: { id: entry.id },
     }));
     const chosenRoutines = app.state.routines.filter((entry) => entry.date === day).map((entry) => {
       const session = app.state.sessions.find((candidate) => candidate.routineId === entry.id && candidate.date === day);
       return {
         id: entry.id, title: entry.title, time: entry.time ?? '', date: day,
-        detail: session ? 'Rutina completada' : 'Rutina de Gym', kind: 'routine',
+        detail: session ? t('Rutina completada', 'Completed routine') : t('Rutina de Gym', 'Gym routine'), kind: 'routine',
         route: session ? 'session-detail' : 'session-new', params: { id: session?.id ?? entry.id },
       };
     });
-    return [...chosenEvents, ...chosenReminders, ...chosenRoutines].sort((first, second) =>
-      first.time.localeCompare(second.time) || first.title.localeCompare(second.title, 'es'));
+    return sortCalendarEntries([...chosenEvents, ...chosenReminders, ...chosenRoutines], settings().calendarSort, app.locale ?? 'es-EC');
   };
 
   const calendarStyle = {
@@ -275,7 +284,7 @@ export function registerPlanning(app) {
 
   function eventRow(entry, view) {
     const glyph = calendarStyle[entry.kind];
-    const detail = [entry.time || 'Todo el día', entry.detail].join(' · ');
+    const detail = [entry.time || t('Todo el día', 'All day'), entry.detail].join(' · ');
     const params = entry.kind === 'event' ? { ...entry.params, view } : entry.params;
     return `<button class="list-row planning-calendar-entry" type="button" ${nav(entry.route, params)}>
       <span class="leading ${glyph.tint}">${icon(glyph.icon, 19)}</span><span class="row-copy">
@@ -288,71 +297,97 @@ export function registerPlanning(app) {
     const firstDay = `${month}-01`;
     const nextMonth = shiftMonth(firstDay, 1);
     const monthMode = calendarView === 'month';
-    const firstCell = weekStart(monthMode ? firstDay : day);
-    const lastCell = monthMode ? shiftDate(weekStart(shiftDate(nextMonth, -1)), 6) : shiftDate(firstCell, 6);
+    const agendaMode = calendarView === 'agenda';
+    const firstCell = agendaMode ? day : weekStart(monthMode ? firstDay : day, settings().weekStartsOn);
+    const lastCell = agendaMode ? shiftDate(day, 29) : monthMode ? shiftDate(weekStart(shiftDate(nextMonth, -1), settings().weekStartsOn), 6) : shiftDate(firstCell, 6);
     const count = Math.round((midnight(lastCell) - midnight(firstCell)) / 86_400_000) + 1;
-    const prev = monthMode ? shiftMonth(day, -1) : shiftDate(day, -7);
-    const next = monthMode ? shiftMonth(day, 1) : shiftDate(day, 7);
+    const prev = monthMode ? shiftMonth(day, -1) : shiftDate(day, agendaMode ? -30 : -7);
+    const next = monthMode ? shiftMonth(day, 1) : shiftDate(day, agendaMode ? 30 : 7);
     const title = monthMode ? app.date(day, 'month') : `${app.date(firstCell)} – ${app.date(lastCell)}`;
     const choose = (target, view = calendarView) => `data-action="planning-calendar-view" data-day="${target}" data-view="${view}"`;
-    return `<section class="card planning-calendar" aria-label="Selector de fechas del calendario">
-      <div class="planning-calendar-tabs"><div class="segment" role="group" aria-label="Periodo del calendario">
-        <button type="button" ${choose(day, 'week')} aria-pressed="${!monthMode}">Semana</button>
-        <button type="button" ${choose(day, 'month')} aria-pressed="${monthMode}">Mes</button>
-      </div><button class="btn btn-text" type="button" aria-label="Ir a hoy" ${choose(app.today)}>Hoy</button></div>
+    return `<section class="card planning-calendar" aria-label="${t('Selector de fechas del calendario', 'Calendar date picker')}">
+      <div class="planning-calendar-tabs"><div class="segment" role="group" aria-label="${t('Periodo del calendario', 'Calendar period')}">
+        <button type="button" ${choose(day, 'week')} aria-pressed="${calendarView === 'week'}">${t('Semana', 'Week')}</button>
+        <button type="button" ${choose(day, 'month')} aria-pressed="${monthMode}">${t('Mes', 'Month')}</button>
+        <button type="button" ${choose(day, 'agenda')} aria-pressed="${agendaMode}">${t('Agenda', 'Agenda')}</button>
+      </div><button class="btn btn-text" type="button" aria-label="${t('Ir a hoy', 'Go to today')}" ${choose(app.today)}>${t('Hoy', 'Today')}</button></div>
       <div class="planning-stepper">
-        <button type="button" class="icon-btn" aria-label="${monthMode ? 'Mes anterior' : 'Semana anterior'}" ${choose(prev)}>${icon('chevron-left', 19)}</button>
+        <button type="button" class="icon-btn" aria-label="${monthMode ? t('Mes anterior', 'Previous month') : agendaMode ? t('30 días anteriores', 'Previous 30 days') : t('Semana anterior', 'Previous week')}" ${choose(prev)}>${icon('chevron-left', 19)}</button>
         <strong>${esc(title)}</strong>
-        <button type="button" class="icon-btn" aria-label="${monthMode ? 'Mes siguiente' : 'Semana siguiente'}" ${choose(next)}>${icon('chevron-right', 19)}</button>
+        <button type="button" class="icon-btn" aria-label="${monthMode ? t('Mes siguiente', 'Next month') : agendaMode ? t('30 días siguientes', 'Next 30 days') : t('Semana siguiente', 'Next week')}" ${choose(next)}>${icon('chevron-right', 19)}</button>
       </div>
-      <div class="planning-calendar-grid">
-        ${weekdayLabels.map((label) => `<span class="planning-weekday" aria-hidden="true">${label}</span>`).join('')}
+      ${agendaMode ? '' : `<div class="planning-calendar-grid">
+        ${Array.from({ length: 7 }, (_, index) => {
+          const dayIndex = (Number(settings().weekStartsOn ?? 1) + index) % 7;
+          const label = new Intl.DateTimeFormat(app.locale ?? 'es-EC', { weekday: 'short', timeZone: 'UTC' }).format(midnight(shiftDate('2026-11-01', dayIndex))).replace('.', '');
+          return `<span class="planning-weekday" aria-hidden="true">${esc(label)}</span>`;
+        }).join('')}
         ${Array.from({ length: count }, (_, i) => {
           const cell = shiftDate(firstCell, i);
           const entries = app.calendarEntries(cell);
           const kinds = [...new Set(entries.map((entry) => entry.kind))];
-          const label = [app.date(cell, 'full'), cell === app.today ? 'hoy' : '', entries.length ? `${entries.length} ${entries.length === 1 ? 'actividad' : 'actividades'}` : ''].filter(Boolean).join(', ');
+          const label = [app.date(cell, 'full'), cell === app.today ? t('hoy', 'today') : '', entries.length ? `${entries.length} ${entries.length === 1 ? t('actividad', 'activity') : t('actividades', 'activities')}` : ''].filter(Boolean).join(', ');
           return `<button type="button" class="planning-day ${monthMode && !cell.startsWith(month) ? 'adjacent' : ''}"
             ${choose(cell)} aria-pressed="${day === cell}" ${cell === app.today ? 'aria-current="date"' : ''}
             aria-label="${esc(label)}"><span>${Number(cell.slice(-2))}</span><span class="planning-day-marks" aria-hidden="true">
             ${kinds.map((kind) => `<i class="${kind}"></i>`).join('')}</span></button>`;
         }).join('')}
-      </div>
+      </div>`}
     </section>`;
   }
 
-  app.register('calendar', ({ day, view: viewParam }) => {
+  app.register('calendar', ({ day, view: viewParam } = {}) => {
     const selected = isDay(day) ? day : app.today;
-    const view = viewParam === 'week' ? 'week' : 'month';
+    const preferred = ['month', 'week', 'agenda'].includes(settings().calendarView) ? settings().calendarView : 'month';
+    const view = ['month', 'week', 'agenda'].includes(viewParam) ? viewParam : preferred;
     const agenda = app.calendarEntries(selected);
-    const headingLabel = selected === app.today ? 'Agenda de hoy' : 'Agenda del día';
+    const headingLabel = selected === app.today ? t('Agenda de hoy', 'Today’s agenda') : t('Agenda del día', 'Day agenda');
     return app.page({
-      title: 'Calendario',
-      subtitle: 'Fechas importantes, rutinas y recordatorios.',
-      actions: opening('event-new', 'Nuevo evento', { day: selected, view }),
+      title: t('Calendario', 'Calendar'),
+      subtitle: t('Fechas importantes, rutinas y recordatorios.', 'Important dates, routines and reminders.'),
+      actions: opening('event-new', t('Nuevo evento', 'New event'), { day: selected, view }),
       body: `<div class="stack planning-calendar-page">${calendarDisplay(selected, view)}
-        <section>${app.heading(headingLabel, app.date(selected, 'full'))}
+        <label class="field"><span>${t('Ordenar actividades', 'Sort activities')}</span><select data-calendar-sort data-day="${selected}" data-view="${view}">
+          ${[['time', t('Hora', 'Time')], ['type', t('Tipo', 'Type')], ['title', t('Título', 'Title')]].map(([value, label]) => `<option value="${value}"${value === (settings().calendarSort ?? 'time') ? ' selected' : ''}>${label}</option>`).join('')}
+        </select></label>
+        ${view === 'agenda' ? agendaList(selected, view) : `<section>${app.heading(headingLabel, app.date(selected, 'full'))}
           ${agenda.length ? `<div class="list-card">${agenda.map((entry) => eventRow(entry, view)).join('')}</div>`
-            : app.empty('calendar', 'Día libre', 'No hay actividades programadas para esta fecha.')}</section>
+            : app.empty('calendar', t('Día libre', 'Free day'), t('No hay actividades programadas para esta fecha.', 'No activities scheduled for this date.'))}</section>`}
       </div>`,
     });
+  });
+
+  function agendaList(start, view) {
+    const groups = Array.from({ length: 30 }, (_, index) => shiftDate(start, index)).map((day) => {
+      const entries = app.calendarEntries(day);
+      return entries.length ? `<section class="planning-agenda-day">${app.heading(app.date(day, 'full'))}<div class="list-card">${entries.map((entry) => eventRow(entry, view)).join('')}</div></section>` : '';
+    }).join('');
+    return `<section class="stack planning-agenda" aria-label="${t('Agenda de los próximos 30 días', 'Agenda for the next 30 days')}">${app.heading(t('Próximos 30 días', 'Next 30 days'))}${groups || app.empty('calendar', t('Sin actividades', 'No activities'), t('No hay actividades en este período.', 'No activities in this period.'))}</section>`;
+  }
+
+  if (typeof document !== 'undefined') document.addEventListener('change', ({ target }) => {
+    if (!target.matches?.('[data-calendar-sort]') || !['time', 'type', 'title'].includes(target.value)) return;
+    app.state.settings ??= {};
+    app.state.settings.calendarSort = target.value;
+    app.go('calendar', { day: target.dataset.day, view: target.dataset.view }, { replace: true });
+    app.save();
   });
 
   app.action('planning-calendar-view', ({ day, view }) => app.go('calendar', { day, view }, { replace: true }));
   function eventForm(event, day, view) {
     return app.page({
-      title: event ? 'Editar evento' : 'Nuevo evento',
+      title: event ? t('Editar evento', 'Edit event') : t('Nuevo evento', 'New event'),
       body: `<form class="card form-grid planning-form" data-form="planning-event">
         <input type="hidden" name="id" value="${esc(event?.id ?? '')}">
         <input type="hidden" name="view" value="${esc(view ?? 'month')}">
-        <label class="field"><span>Título</span><input name="title" type="text" required maxlength="90" placeholder="Ej. Entrega del proyecto" value="${esc(event?.title ?? '')}"></label>
+        <label class="field"><span>${t('Título', 'Title')}</span><input name="title" type="text" required maxlength="90" placeholder="${t('Ej. Entrega del proyecto', 'E.g. Project deadline')}" value="${esc(event?.title ?? '')}"></label>
         <div class="planning-date-fields">
-          <label class="field"><span>Fecha</span><input name="date" type="date" required value="${esc(event?.date ?? day)}"></label>
-          <label class="field"><span>Hora <small>(opcional)</small></span><input name="time" type="time" value="${esc(event?.time ?? '')}"></label>
+          <label class="field"><span>${t('Fecha', 'Date')}</span><input name="date" type="date" required value="${esc(event?.date ?? day)}"></label>
+          <label class="field"><span>${t('Hora', 'Time')} <small>${t('(opcional)', '(optional)')}</small></span><input name="time" type="time" value="${esc(event?.time ?? '')}"></label>
         </div>
-        <label class="planning-checkbox"><input type="checkbox" name="important" ${event?.important ? 'checked' : ''}><span>Marcar como fecha importante</span></label>
-        <label class="field"><span>Notas <small>(opcional)</small></span><textarea name="notes" rows="3" maxlength="300" placeholder="Detalles que quieres recordar">${esc(event?.notes ?? '')}</textarea></label>
-        ${formActions('Guardar evento')}
+        <label class="planning-checkbox"><input type="checkbox" name="important" ${event?.important ? 'checked' : ''}><span>${t('Marcar como fecha importante', 'Mark as important date')}</span></label>
+        <label class="field"><span>${t('Notas', 'Notes')} <small>${t('(opcional)', '(optional)')}</small></span><textarea name="notes" rows="3" maxlength="300" placeholder="${t('Detalles que quieres recordar', 'Details you want to remember')}">${esc(event?.notes ?? '')}</textarea></label>
+        ${formActions(t('Guardar evento', 'Save event'))}
       </form>`,
     });
   }
@@ -360,7 +395,7 @@ export function registerPlanning(app) {
   app.register('event-new', ({ day, view }) => eventForm(null, isDay(day) ? day : app.today, view));
   app.register('event-edit', ({ id, view }) => {
     const item = app.state.calendarEvents.find((event) => event.id === id);
-    return item ? eventForm(item, item.date, view) : app.page({ title: 'Evento no disponible', body: app.empty('calendar', 'Evento no disponible', 'Vuelve a Calendario para consultar la agenda.') });
+    return item ? eventForm(item, item.date, view) : app.page({ title: t('Evento no disponible', 'Event unavailable'), body: app.empty('calendar', t('Evento no disponible', 'Event unavailable'), t('Vuelve a Calendario para consultar la agenda.', 'Return to Calendar to view the agenda.')) });
   });
   app.form('planning-event', (data) => {
     const id = data.get('id');
@@ -370,13 +405,13 @@ export function registerPlanning(app) {
     const date = data.get('date');
     const time = data.get('time');
     if (!title || !isDay(date) || (time && !isTime(time))) {
-      app.toast('Revisa el título, la fecha y la hora.');
+      app.toast(t('Revisa el título, la fecha y la hora.', 'Check the title, date and time.'));
       return;
     }
     const entry = { title, date, time, notes: data.get('notes').trim(), important: data.has('important') };
     if (event) Object.assign(event, entry);
     else app.state.calendarEvents.push({ id: app.id(), ...entry });
     app.go('calendar', { day: date, view: data.get('view') }, { replace: true });
-    app.save(event ? 'Cambios guardados' : 'Evento guardado');
+    app.save(event ? t('Cambios guardados', 'Changes saved') : t('Evento guardado', 'Event saved'));
   });
 }

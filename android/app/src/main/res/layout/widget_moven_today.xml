@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="16dp"
+    android:background="@drawable/widget_background">
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:id="@+id/widget_title" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/moven_widget_name" android:textColor="#A7F3CE" android:textStyle="bold" android:textSize="17sp" />
+        <TextView android:id="@+id/widget_date" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#BDCDD0" android:textSize="11sp" />
+    </LinearLayout>
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:paddingTop="10dp">
+        <LinearLayout android:id="@+id/widget_balance_section" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingBottom="6dp">
+            <TextView android:id="@+id/widget_balance_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#BDCDD0" android:textSize="10sp" />
+            <TextView android:id="@+id/widget_balance" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="20sp" android:textStyle="bold" android:maxLines="4" android:ellipsize="end" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/widget_habits_section" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingBottom="6dp">
+            <TextView android:id="@+id/widget_habits_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#BDCDD0" android:textSize="10sp" />
+            <TextView android:id="@+id/widget_habits" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="12sp" android:maxLines="2" android:ellipsize="end" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/widget_reminder_section" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+            <TextView android:id="@+id/widget_reminder_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#BDCDD0" android:textSize="10sp" />
+            <TextView android:id="@+id/widget_reminder" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="12sp" android:maxLines="2" android:ellipsize="end" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView android:id="@+id/widget_add" android:layout_width="match_parent" android:layout_height="36dp" android:gravity="center" android:layout_marginTop="8dp" android:text="@string/moven_widget_capture" android:textColor="#062F30" android:textStyle="bold" android:textSize="12sp" android:background="@drawable/widget_button_background" />
+</LinearLayout>

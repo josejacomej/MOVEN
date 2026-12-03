@@ -2,6 +2,12 @@
   "appId": "ec.moven.app",
   "appName": "MOVEN",
   "webDir": "dist",
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_moven",
+      "iconColor": "#074C48"
+    }
+  },
   "android": {
     "allowMixedContent": false,
     "backgroundColor": "#f4f7fb"

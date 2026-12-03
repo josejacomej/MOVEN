@@ -26,24 +26,24 @@ export function reminderStatus(reminder, now) {
 }
 
 const reminderGroups = [
-  { status: 'overdue', title: 'Vencidos', icon: 'clock' },
-  { status: 'upcoming', title: 'Próximos', icon: 'bell' },
-  { status: 'completed', title: 'Completados', icon: 'check' },
+  { status: 'overdue', title: 'Vencidos', en: 'Overdue', icon: 'clock' },
+  { status: 'upcoming', title: 'Próximos', en: 'Upcoming', icon: 'bell' },
+  { status: 'completed', title: 'Completados', en: 'Completed', icon: 'check' },
 ];
 
-const shortWeekday = new Intl.DateTimeFormat('es', { weekday: 'short', timeZone: 'UTC' });
 
 export function registerDayModules(app) {
   const { esc, icon, nav } = app;
+  const t = (es, en) => app.t ? app.t(es, en) : es;
 
   function reminderRow(reminder, group) {
     const title = esc(reminder.title);
     const scheduled = `${esc(app.date(reminder.date))} · ${esc(reminder.time)}`;
     const completion = reminder.completed ? '' : `
-      <button type="button" class="icon-btn day-check" data-action="complete-reminder" data-id="${esc(reminder.id)}" aria-label="Completar ${title}">${icon('check', 20)}</button>`;
+      <button type="button" class="icon-btn day-check" data-action="complete-reminder" data-id="${esc(reminder.id)}" aria-label="${t('Completar', 'Complete')} ${title}">${icon('check', 20)}</button>`;
 
     return `<div class="list-row day-reminder-row">
-      <button type="button" class="day-reminder-link" ${nav('reminder-edit', { id: reminder.id })} aria-label="Editar ${title}">
+      <button type="button" class="day-reminder-link" ${nav('reminder-edit', { id: reminder.id })} aria-label="${t('Editar', 'Edit')} ${title}">
         <span class="leading day-leading day-${group.status}">${icon(group.icon, 20)}</span>
         <span class="row-copy"><span class="row-title">${title}</span><span class="row-meta">${scheduled}</span></span>
       </button>
@@ -64,24 +64,24 @@ export function registerDayModules(app) {
       if (!items.length) return '';
 
       return `<section class="day-section">
-        ${app.heading(group.title, String(items.length))}
+        ${app.heading(t(group.title, group.en), String(items.length))}
         <div class="list-card card">${items.map((reminder) => reminderRow(reminder, group)).join('')}</div>
       </section>`;
     }).join('');
 
     return app.page({
-      title: 'Recordatorios',
+      title: t('Recordatorios', 'Reminders'),
       body: `<div class="day-sections">
-        ${sections || app.empty('bell', 'Aún no tienes recordatorios', 'Agrega una fecha y una hora para tu próximo pendiente.')}
-        ${newButton('Nuevo recordatorio', 'reminder-new')}
+        ${sections || app.empty('bell', t('Aún no tienes recordatorios', 'No reminders yet'), t('Agrega una fecha y una hora para tu próximo pendiente.', 'Add a date and time for your next task.'))}
+        ${newButton(t('Nuevo recordatorio', 'New reminder'), 'reminder-new')}
       </div>`,
     });
   });
 
   function formActions() {
     return `<div class="form-actions">
-      <button type="button" class="btn btn-secondary" data-action="cancel-day-form">Cancelar</button>
-      <button type="submit" class="btn btn-primary">Guardar</button>
+      <button type="button" class="btn btn-secondary" data-action="cancel-day-form">${t('Cancelar', 'Cancel')}</button>
+      <button type="submit" class="btn btn-primary">${t('Guardar', 'Save')}</button>
     </div>`;
   }
 
@@ -90,15 +90,15 @@ export function registerDayModules(app) {
     const time = reminder?.time ?? '17:00';
 
     return app.page({
-      title: reminder ? 'Editar recordatorio' : 'Nuevo recordatorio',
+      title: reminder ? t('Editar recordatorio', 'Edit reminder') : t('Nuevo recordatorio', 'New reminder'),
       back: true,
       body: `<form class="card day-form" data-form="save-reminder">
         ${reminder ? `<input type="hidden" name="id" value="${esc(reminder.id)}">` : ''}
         <div class="form-grid">
-          <label class="field"><span>Título</span><input name="title" required maxlength="100" placeholder="Ej. Pagar internet" value="${esc(reminder?.title ?? '')}"></label>
+          <label class="field"><span>${t('Título', 'Title')}</span><input name="title" required maxlength="100" placeholder="${t('Ej. Pagar internet', 'E.g. Pay internet bill')}" value="${esc(reminder?.title ?? '')}"></label>
           <div class="day-schedule">
-            <label class="field"><span>Fecha</span><input type="date" name="date" required value="${esc(date)}"></label>
-            <label class="field"><span>Hora</span><input type="time" name="time" required value="${esc(time)}"></label>
+            <label class="field"><span>${t('Fecha', 'Date')}</span><input type="date" name="date" required value="${esc(date)}"></label>
+            <label class="field"><span>${t('Hora', 'Time')}</span><input type="time" name="time" required value="${esc(time)}"></label>
           </div>
         </div>
         ${formActions()}
@@ -111,16 +111,16 @@ export function registerDayModules(app) {
     const reminder = app.state.reminders.find((item) => item.id === id);
     if (reminder) return reminderForm(reminder);
     return app.page({
-      title: 'Recordatorio',
+      title: t('Recordatorio', 'Reminder'),
       back: true,
-      body: app.empty('bell', 'Recordatorio no disponible', 'Vuelve a la lista para buscar otro recordatorio.'),
+      body: app.empty('bell', t('Recordatorio no disponible', 'Reminder unavailable'), t('Vuelve a la lista para buscar otro recordatorio.', 'Return to the list to find another reminder.')),
     });
   });
 
   app.form('save-reminder', (data) => {
     const title = data.get('title').trim();
     if (!title) {
-      app.toast('Escribe un título.');
+      app.toast(t('Escribe un título.', 'Enter a title.'));
       return;
     }
 
@@ -134,7 +134,7 @@ export function registerDayModules(app) {
     } else {
       reminders.push({ id: app.id(), title, date, time, completed: false });
     }
-    app.save(reminder ? 'Cambios guardados' : 'Recordatorio creado');
+    app.save(reminder ? t('Cambios guardados', 'Changes saved') : t('Recordatorio creado', 'Reminder created'));
     app.back();
   });
 
@@ -146,7 +146,7 @@ export function registerDayModules(app) {
 
     reminder.completed = true;
     app.render();
-    app.save('Recordatorio completado');
+    app.save(t('Recordatorio completado', 'Reminder completed'));
   });
 
   function habitCard(habit, days) {
@@ -156,8 +156,8 @@ export function registerDayModules(app) {
     const marks = days.map((date) => {
       const marked = habit.history.includes(date);
       const today = date === app.today;
-      const weekday = today ? 'Hoy' : shortWeekday.format(new Date(`${date}T12:00:00Z`)).replace('.', '');
-      const dateStatus = `${esc(app.date(date))}, ${marked ? 'completado' : 'pendiente'}`;
+      const weekday = today ? t('Hoy', 'Today') : new Intl.DateTimeFormat(app.locale ?? 'es-EC', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`)).replace('.', '');
+      const dateStatus = `${esc(app.date(date))}, ${marked ? t('completado', 'completed') : t('pendiente', 'pending')}`;
 
       return `<li class="day-mark ${today ? 'day-mark-today' : ''}" aria-label="${dateStatus}">
         <span class="day-mark-label" aria-hidden="true">${weekday}</span>
@@ -168,10 +168,10 @@ export function registerDayModules(app) {
     return `<article class="card day-habit-card">
       <div class="day-habit-header">
         <span class="leading day-leading day-upcoming">${icon('repeat', 20)}</span>
-        <div class="row-copy"><h2 class="row-title">${title}</h2><p class="row-meta">${progress} de 7 días</p></div>
-        <button type="button" class="icon-btn day-check ${done ? 'day-checked' : ''}" data-action="toggle-habit" data-id="${esc(habit.id)}" aria-pressed="${done}" aria-label="Marcar ${title} hoy">${done ? icon('check', 20) : '<span class="day-unchecked" aria-hidden="true"></span>'}</button>
+        <div class="row-copy"><h2 class="row-title">${title}</h2><p class="row-meta">${progress} ${t('de 7 días', 'of 7 days')}</p></div>
+        <button type="button" class="icon-btn day-check ${done ? 'day-checked' : ''}" data-action="toggle-habit" data-id="${esc(habit.id)}" aria-pressed="${done}" aria-label="${esc(t(`Marcar ${habit.title} hoy`, `Mark ${habit.title} today`))}">${done ? icon('check', 20) : '<span class="day-unchecked" aria-hidden="true"></span>'}</button>
       </div>
-      <ul class="day-history" aria-label="Historial de siete días">${marks}</ul>
+      <ul class="day-history" aria-label="${t('Historial de siete días', 'Seven-day history')}">${marks}</ul>
     </article>`;
   }
 
@@ -180,26 +180,26 @@ export function registerDayModules(app) {
     const habits = app.state.habits;
     const doneToday = habits.filter((habit) => habit.history.includes(app.today)).length;
     return app.page({
-      title: 'Hábitos',
-      subtitle: habits.length ? `${doneToday} de ${habits.length} completados hoy` : '',
+      title: t('Hábitos', 'Habits'),
+      subtitle: habits.length ? t(`${doneToday} de ${habits.length} completados hoy`, `${doneToday} of ${habits.length} completed today`) : '',
       body: `<div class="day-sections">
         ${habits.length ? `
           <section class="day-section">
-            ${app.heading('Últimos 7 días')}
+            ${app.heading(t('Últimos 7 días', 'Last 7 days'))}
             <div class="day-habit-list">${habits.map((habit) => habitCard(habit, days)).join('')}</div>
           </section>
-        ` : app.empty('repeat', 'Aún no tienes hábitos', 'Crea tu primer hábito diario.')}
-        ${newButton('Nuevo hábito', 'habit-new')}
+        ` : app.empty('repeat', t('Aún no tienes hábitos', 'No habits yet'), t('Crea tu primer hábito diario.', 'Create your first daily habit.'))}
+        ${newButton(t('Nuevo hábito', 'New habit'), 'habit-new')}
       </div>`,
     });
   });
 
   app.register('habit-new', () => app.page({
-    title: 'Nuevo hábito',
+    title: t('Nuevo hábito', 'New habit'),
     back: true,
     body: `<form class="card day-form" data-form="save-habit">
       <div class="form-grid">
-        <label class="field"><span>Nombre</span><input name="title" required maxlength="100" placeholder="Ej. Caminar 20 minutos"></label>
+        <label class="field"><span>${t('Nombre', 'Name')}</span><input name="title" required maxlength="100" placeholder="${t('Ej. Caminar 20 minutos', 'E.g. Walk for 20 minutes')}"></label>
       </div>
       ${formActions()}
     </form>`,
@@ -208,12 +208,12 @@ export function registerDayModules(app) {
   app.form('save-habit', (data) => {
     const title = data.get('title').trim();
     if (!title) {
-      app.toast('Escribe el nombre del hábito.');
+      app.toast(t('Escribe el nombre del hábito.', 'Enter the habit name.'));
       return;
     }
 
     app.state.habits.push({ id: app.id(), title, history: [] });
-    app.save('Hábito creado');
+    app.save(t('Hábito creado', 'Habit created'));
     app.back();
   });
 
@@ -228,6 +228,6 @@ export function registerDayModules(app) {
       habit.history.push(app.today);
     }
     app.render();
-    app.save(done ? 'Hábito desmarcado' : 'Hábito completado');
+    app.save(done ? t('Hábito desmarcado', 'Habit unchecked') : t('Hábito completado', 'Habit completed'));
   });
 }
