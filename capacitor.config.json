@@ -1,0 +1,9 @@
+{
+  "appId": "ec.moven.app",
+  "appName": "MOVEN",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#f4f7fb"
+  }
+}

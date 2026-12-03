@@ -1,0 +1,346 @@
+.lm-gn-stack,
+.lm-gn-repeat {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+
+.lm-gn-stack {
+  gap: 16px;
+}
+
+.lm-gn-chevron {
+  flex: 0 0 auto;
+  display: inline-flex;
+  color: #5c6e68;
+}
+
+.leading.lm-gym-tint,
+.lm-gym-feature .lm-feature-icon {
+  background: #e4edf8;
+  color: #33577d;
+}
+
+.leading.lm-meal-tint {
+  background: #eaf0dc;
+  color: #4a622e;
+}
+
+.lm-module-feature {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  padding: 20px;
+  border: 1px solid #dbe4ee;
+  background: #f1f5fb;
+}
+
+.lm-feature-icon {
+  position: absolute;
+  right: 18px;
+  top: 18px;
+  display: grid;
+  place-items: center;
+  width: 45px;
+  height: 45px;
+  border-radius: 14px;
+}
+
+.lm-module-feature h2 {
+  margin: 0 50px 0 0;
+  font-size: 26px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.lm-module-feature p {
+  margin: 0 50px 0 0;
+  color: #465c70;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.lm-module-feature .lm-module-kicker {
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.lm-module-feature > .btn {
+  justify-self: start;
+  margin-top: 10px;
+}
+
+.lm-gym-tabs {
+  width: 100%;
+}
+
+.lm-gn-form-card {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  padding: 16px;
+}
+
+.lm-gn-form-card > h2,
+.lm-gn-form-card > div > h2 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.lm-gn-muted {
+  margin: 5px 0 0;
+  color: #526760;
+  font-size: 13px;
+}
+
+.lm-gn-form-card .field {
+  min-width: 0;
+}
+
+.lm-gn-form-card .field input {
+  min-width: 0;
+  width: 100%;
+}
+
+.lm-gn-form-card .badge {
+  justify-self: start;
+}
+
+.lm-gn-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.lm-gn-edit-row,
+.lm-gym-set {
+  display: grid;
+  align-items: end;
+  gap: 8px;
+}
+
+.lm-gn-edit-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.lm-gn-edit-row:has(.lm-gn-remove:not([hidden])) {
+  grid-template-columns: minmax(0, 1fr) 44px;
+}
+
+.lm-gn-add {
+  justify-self: start;
+}
+
+.lm-gn-remove.icon-btn {
+  width: 44px;
+  height: 44px;
+  color: #53675e;
+  border: 1px solid #dbe4df;
+  border-radius: 12px;
+  background: #f5f8f6;
+}
+
+.lm-gn-remove[hidden] {
+  display: none;
+}
+
+.lm-gym-set {
+  grid-template-columns: 26px repeat(2, minmax(0, 1fr));
+}
+
+.lm-gym-set:has(.lm-gn-remove) {
+  grid-template-columns: 26px repeat(2, minmax(0, 1fr)) 44px;
+}
+
+.lm-gym-set-number {
+  display: grid;
+  place-items: center;
+  align-self: end;
+  width: 26px;
+  height: 26px;
+  margin-bottom: 11px;
+  border-radius: 8px;
+  background: #eaf0f7;
+  color: #405c79;
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.lm-gym-history {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lm-gym-history th,
+.lm-gym-history td {
+  padding: 10px 6px;
+  border-bottom: 1px solid #e5ebe7;
+  text-align: left;
+}
+
+.lm-gym-history thead th {
+  color: #53675e;
+  font-size: 12px;
+}
+
+.lm-gym-history tbody th {
+  font-weight: 550;
+}
+
+.lm-gym-history tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.lm-meal-day {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  gap: 4px;
+  align-items: center;
+  padding: 8px;
+  text-align: center;
+}
+
+.lm-meal-day > div {
+  display: grid;
+  gap: 3px;
+}
+
+.lm-meal-day strong {
+  font-size: 16px;
+}
+
+.lm-meal-day span {
+  color: #526760;
+  font-size: 13px;
+}
+
+.lm-meal-day .icon-btn {
+  width: 48px;
+  height: 48px;
+  background: #f3f6f4;
+  border-radius: 12px;
+}
+
+.lm-meal-card.card {
+  display: grid;
+  gap: 12px;
+  width: 100%;
+  padding: 14px;
+  color: inherit;
+  text-align: left;
+}
+
+.lm-meal-card:hover {
+  border-color: #aabdb6;
+}
+
+.lm-meal-card-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.lm-meal-card-top .row-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.lm-meal-card .badge,
+.lm-meal-done.badge {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  padding: 4px 8px;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.lm-meal-done.badge {
+  background: #eaf0dd;
+  color: #435b2d;
+}
+
+.lm-meal-planned.badge {
+  background: #edf1ee;
+  color: #4c5f56;
+}
+
+.lm-meal-foods {
+  display: grid;
+  gap: 3px;
+  padding-left: 3px;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.lm-meal-foods > span > span,
+.lm-meal-macros {
+  color: #53675e;
+}
+
+.lm-meal-macros {
+  padding: 9px 3px 0;
+  border-top: 1px solid #e7ece8;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.lm-meal-food-row {
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+}
+
+.lm-meal-food-row:has(.lm-gn-remove:not([hidden])) {
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) 44px;
+}
+
+.lm-meal-nutrients.lm-gn-form-card {
+  display: block;
+  padding-block: 7px;
+}
+
+.lm-meal-nutrients > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.lm-meal-nutrients > summary::-webkit-details-marker {
+  display: none;
+}
+
+.lm-meal-nutrients > summary span {
+  display: grid;
+  gap: 3px;
+}
+
+.lm-meal-nutrients > summary small {
+  color: #53675e;
+  font-size: 12px;
+}
+
+.lm-meal-nutrients[open] > summary svg {
+  rotate: 90deg;
+}
+
+.lm-meal-nutrients[open] > .form-grid {
+  padding-block: 12px 8px;
+}
+
+.lm-gn-save-plan.btn {
+  justify-self: end;
+  margin-top: -10px;
+}

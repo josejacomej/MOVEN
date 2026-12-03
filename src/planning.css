@@ -1,0 +1,261 @@
+.planning-medication,
+.planning-calendar-page {
+  gap: 20px;
+}
+
+.planning-dose {
+  padding: 12px;
+}
+
+.planning-dose + .planning-dose {
+  border-top: 1px solid var(--line);
+}
+
+.planning-dose-main,
+.planning-dose-actions,
+.planning-checkbox,
+.planning-calendar-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.planning-dose-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.planning-dose-actions .btn {
+  min-height: 42px;
+}
+
+.planning-status {
+  flex: none;
+  font-size: .68rem;
+  font-weight: 700;
+  border-radius: 20px;
+  padding: 5px 8px;
+  white-space: nowrap;
+}
+
+.planning-status.pending {
+  background: #fff3d6;
+  color: #855208;
+}
+
+.planning-status.taken {
+  background: #ddf8ed;
+  color: #09644e;
+}
+
+.planning-status.omitted {
+  background: #f9e6ee;
+  color: #932956;
+}
+
+.planning-hint {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  background: #e5f7f8;
+  border: 1px solid #cbecef;
+  color: #236368;
+  border-radius: 13px;
+  font-size: .75rem;
+  line-height: 1.45;
+}
+
+.planning-hint svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.planning-history {
+  gap: 16px;
+  margin-top: 10px;
+}
+
+.planning-history-day > h3 {
+  font-size: .83rem;
+  font-weight: 730;
+  text-transform: capitalize;
+  margin: 0 0 6px;
+  color: var(--muted);
+}
+
+.planning-stepper {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  gap: 4px;
+  align-items: center;
+  text-align: center;
+  min-width: 0;
+}
+
+.planning-stepper strong {
+  font-size: .9rem;
+  text-transform: capitalize;
+}
+
+.planning-form {
+  padding: 16px;
+}
+
+.planning-times {
+  display: grid;
+  gap: 8px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.planning-times legend {
+  font-size: .88rem;
+  font-weight: 740;
+  margin-bottom: 6px;
+}
+
+.planning-times .btn {
+  justify-self: start;
+  min-height: 44px;
+  padding-inline: 8px;
+}
+
+.planning-time-fields {
+  display: grid;
+  gap: 8px;
+}
+
+.planning-time-row {
+  display: grid;
+  align-items: end;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  gap: 8px;
+}
+
+.planning-time-row:only-child > button {
+  visibility: hidden;
+}
+
+.planning-calendar {
+  --planning-calendar-text: #4936bd;
+  --planning-calendar-tint: #eeeaff;
+  padding: 10px;
+}
+
+.planning-calendar-tabs {
+  justify-content: space-between;
+  padding: 0 0 5px;
+}
+
+.planning-calendar-tabs .segment {
+  flex: 1;
+  min-width: 0;
+}
+
+.planning-calendar-tabs .btn {
+  min-height: 44px;
+}
+
+.planning-calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px 0;
+  text-align: center;
+}
+
+.planning-weekday {
+  padding-block: 6px;
+  color: var(--muted);
+  font-weight: 700;
+  font-size: .69rem;
+}
+
+.planning-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  color: var(--ink, #17263b);
+  min-height: 43px;
+  min-width: 0;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  gap: 4px;
+  padding: 4px 0;
+  font-size: .8rem;
+  font-weight: 690;
+}
+
+.planning-day.adjacent {
+  color: var(--muted);
+}
+
+.planning-day:where(:hover, [aria-pressed="true"]) {
+  color: var(--planning-calendar-text);
+  background: var(--planning-calendar-tint);
+}
+
+.planning-day[aria-current="date"] {
+  border-color: #8979df;
+}
+
+.planning-day-marks {
+  height: 4px;
+  display: flex;
+  gap: 3px;
+}
+
+.planning-day-marks i {
+  display: inline-block;
+  background-color: #674cdf;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+}
+
+.planning-day-marks .routine {
+  background-color: #bd5509;
+}
+
+.planning-day-marks .reminder {
+  background-color: #c3336d;
+}
+
+.planning-calendar-note {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.planning-date-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.planning-checkbox {
+  min-height: 44px;
+  font-size: .83rem;
+  font-weight: 680;
+}
+
+.planning-checkbox input {
+  flex: none;
+  width: 19px;
+  height: 19px;
+  accent-color: var(--primary);
+}
+
+@media (max-width: 390px) {
+  .planning-calendar {
+    padding-inline: 7px;
+  }
+}

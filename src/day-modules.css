@@ -1,0 +1,182 @@
+.day-sections {
+  display: grid;
+  gap: 22px;
+}
+
+.day-section > .section-heading {
+  margin-bottom: 9px;
+}
+
+.day-sections .day-new {
+  justify-self: stretch;
+}
+
+.day-reminder-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.day-reminder-link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.day-reminder-link .row-copy,
+.day-habit-header .row-copy {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.day-sections .day-leading {
+  flex-shrink: 0;
+}
+
+.day-sections .day-overdue {
+  background: #fceaeb;
+  color: #a34146;
+}
+
+.day-sections .day-upcoming {
+  background: #e6efed;
+  color: #286458;
+}
+
+.day-sections .day-completed {
+  background: #ebf0e3;
+  color: #476340;
+}
+
+.day-sections .day-check {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 46px;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 1px solid #d3dfdb;
+  border-radius: 13px;
+  background: #f4f8f6;
+  color: #285a50;
+}
+
+.day-sections .day-checked {
+  border-color: #23594e;
+  background: #23594e;
+  color: #fff;
+}
+
+.day-unchecked {
+  width: 17px;
+  height: 17px;
+  border: 1.5px solid #6b8a7f;
+  border-radius: 50%;
+}
+
+.day-form {
+  display: grid;
+  gap: 22px;
+  padding: 18px;
+}
+
+.day-schedule {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.day-schedule .field,
+.day-schedule input {
+  width: 100%;
+  min-width: 0;
+}
+
+.day-habit-list {
+  display: grid;
+  gap: 12px;
+}
+
+.day-habit-card {
+  padding: 14px;
+}
+
+.day-habit-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.day-habit-header .row-title,
+.day-habit-header .row-meta {
+  margin: 0;
+}
+
+.day-history {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  margin: 14px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid #e5ebe7;
+  list-style: none;
+}
+
+.day-mark {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.day-mark-label {
+  color: #5d6c65;
+  font-size: 0.72rem;
+  text-transform: capitalize;
+}
+
+.day-mark-dot {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border: 1px solid #e3ebe7;
+  border-radius: 50%;
+  background: #f3f6f4;
+  color: #21584c;
+}
+
+.day-mark-dot > span {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #84968d;
+}
+
+.day-mark-done {
+  border-color: #dcece5;
+  background: #e5f0e9;
+}
+
+.day-mark-today .day-mark-label {
+  color: #23594e;
+  font-weight: 700;
+}
+
+.day-mark-today .day-mark-dot {
+  border-color: #a3bfb4;
+}

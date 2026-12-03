@@ -1,0 +1,65 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "MOVEN · Vista previa",
+      "type": "process",
+      "command": "${env:ComSpec}",
+      "args": ["/d", "/c", ".\\iniciar.cmd", "Vista"],
+      "options": { "cwd": "${workspaceFolder}", "env": { "NO_COLOR": "1" } },
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "moven",
+        "fileLocation": "absolute",
+        "pattern": { "regexp": "^(.*):(\\d+):(\\d+):\\s+(.*)$", "file": 1, "line": 2, "column": 3, "message": 4 },
+        "background": { "activeOnStart": true, "beginsPattern": ".*VITE v.*", "endsPattern": ".*Local:.*http://.*" }
+      },
+      "presentation": { "reveal": "always", "panel": "dedicated" },
+      "runOptions": { "instanceLimit": 1 }
+    },
+    {
+      "label": "MOVEN · Demostración",
+      "type": "process",
+      "command": "${env:ComSpec}",
+      "args": ["/d", "/c", ".\\iniciar.cmd", "Demo"],
+      "options": { "cwd": "${workspaceFolder}", "env": { "NO_COLOR": "1" } },
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated" }
+    },
+    {
+      "label": "MOVEN · Generar APK",
+      "type": "process",
+      "command": "${env:ComSpec}",
+      "args": ["/d", "/c", ".\\iniciar.cmd", "Android"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "group": { "kind": "build", "isDefault": true }
+    },
+    {
+      "label": "MOVEN · Revisar Android",
+      "type": "process",
+      "command": "${env:ComSpec}",
+      "args": ["/d", "/c", ".\\iniciar.cmd", "Diagnostico"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "MOVEN · Pruebas",
+      "type": "process",
+      "command": "${env:ComSpec}",
+      "args": ["/d", "/c", ".\\iniciar.cmd", "Pruebas"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "group": "test"
+    },
+    {
+      "label": "MOVEN · Compilar web",
+      "type": "process",
+      "command": "${env:ComSpec}",
+      "args": ["/d", "/c", ".\\iniciar.cmd", "Compilar"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    }
+  ]
+}

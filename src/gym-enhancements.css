@@ -1,0 +1,73 @@
+.leading.lm-gym-tint,
+.lm-gym-feature .lm-feature-icon {
+  background: #fff1cf;
+  color: #905000;
+}
+
+.lm-gym-feature {
+  border-color: #f1dfad;
+  background: #fffbef;
+}
+
+.lm-gym-feature p {
+  color: #745119;
+}
+
+.lm-gym-routine + .lm-gym-routine {
+  border-top: 1px solid var(--line);
+}
+
+.lm-gym-routine > .list-row {
+  padding-bottom: 6px;
+}
+
+.lm-gym-routine-actions {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  padding: 0 10px 8px 12px;
+}
+
+.lm-gym-routine-actions .btn {
+  min-height: 44px;
+  gap: 6px;
+}
+
+.lm-gym-plan-row {
+  display: grid;
+  gap: 7px;
+  padding: 11px;
+  background: #f8f9fc;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.lm-gym-plan-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 70px;
+  gap: 10px;
+  align-items: end;
+}
+
+.lm-gym-plan-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.lm-gym-plan-actions .icon-btn {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  background: white;
+}
+
+.lm-gym-move-up svg {
+  transform: rotate(180deg);
+}
+
+.lm-gn-form-card > h2 small {
+  color: var(--muted);
+  font-size: 0.7em;
+  font-weight: 550;
+}

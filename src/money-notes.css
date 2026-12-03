@@ -1,0 +1,490 @@
+.lm-money-summary {
+  padding: 20px;
+  border: 0;
+  overflow: hidden;
+  background: var(--primary-dark, #174d48);
+  color: #fff;
+}
+
+.lm-money-balance-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lm-money-label {
+  color: #d6ebe6;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.lm-money-balance {
+  margin-top: 5px;
+  font-size: clamp(1.75rem, 8vw, 2.25rem);
+  font-weight: 720;
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.lm-money-wallet {
+  display: grid;
+  flex: 0 0 46px;
+  height: 46px;
+  place-items: center;
+  border: 1px solid #ffffff30;
+  border-radius: 16px;
+  background: #ffffff16;
+  color: #d8eee9;
+}
+
+.lm-money-views {
+  margin-bottom: 12px;
+}
+
+.lm-money-views > button {
+  min-height: 44px;
+}
+
+.lm-money-month-picker {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 7px;
+  margin-bottom: 14px;
+  text-align: center;
+}
+
+.lm-money-month-picker strong {
+  font-size: 0.9rem;
+}
+
+.lm-money-month-picker strong::first-letter {
+  text-transform: uppercase;
+}
+
+.lm-budget-card.card {
+  width: 100%;
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  margin-bottom: 10px;
+  color: var(--ink, #172322);
+  text-align: start;
+}
+
+.lm-budget-card:hover {
+  border-color: #9bc8b8;
+}
+
+.lm-budget-heading {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.lm-budget-meter {
+  width: 100%;
+  height: 8px;
+  appearance: none;
+  overflow: hidden;
+  border: 0;
+  border-radius: 100px;
+  background: #e8f1ef;
+  --meter-color: #07866d;
+}
+
+.lm-budget-meter.over-limit {
+  --meter-color: #c84952;
+}
+
+.lm-budget-meter::-webkit-progress-bar {
+  background: #e8f1ef;
+}
+
+.lm-budget-meter::-webkit-progress-value {
+  border-radius: 100px;
+  background: var(--meter-color);
+}
+
+.lm-budget-meter::-moz-progress-bar {
+  border-radius: 100px;
+  background: var(--meter-color);
+}
+
+.lm-budget-amounts {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px 14px;
+  flex-wrap: wrap;
+  color: var(--muted, #52645e);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lm-budget-amounts strong {
+  margin-inline-start: 2px;
+}
+
+.lm-money-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 17px;
+  padding-top: 14px;
+  border-top: 1px solid #ffffff38;
+}
+
+.lm-money-split > div {
+  min-width: 0;
+}
+
+.lm-money-split > div + div {
+  padding-left: 15px;
+  border-left: 1px solid #ffffff38;
+}
+
+.lm-money-stat-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #d6ebe6;
+  font-size: 0.8125rem;
+}
+
+.lm-money-stat-value {
+  margin-top: 4px;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.lm-wide-action {
+  margin: 14px 0 22px;
+}
+
+.lm-wide-action > .btn {
+  width: 100%;
+}
+
+.lm-money-income {
+  background: #ddf1e7;
+  color: #196949;
+}
+
+.lm-money-expense {
+  background: #f9eae4;
+  color: #9b5036;
+}
+
+.lm-movements .lm-movement-row {
+  width: 100%;
+  text-align: left;
+}
+
+.lm-movement-row .row-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.lm-movement-amount {
+  flex-shrink: 0;
+  max-width: 42%;
+  color: var(--ink, #172322);
+  font-weight: 700;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.lm-movement-amount.positive {
+  color: #1a684a;
+}
+
+.lm-movement-chevron,
+.lm-note-chevron {
+  flex: 0 0 auto;
+  color: var(--muted, #596865);
+}
+
+.lm-type-field {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.lm-type-field legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.lm-money-type {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #dce6e2;
+  border-radius: 14px;
+  background: #eaf0ed;
+}
+
+.lm-money-type label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  border-radius: 10px;
+  color: #4b605a;
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.lm-money-type label:has(input:checked) {
+  background: #fff;
+  color: #174d48;
+  box-shadow: 0 1px 3px #19383218;
+}
+
+.lm-money-type label:has(input:focus-visible) {
+  outline: 2px solid #246d61;
+  outline-offset: 1px;
+}
+
+.lm-money-type input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.lm-money-input input {
+  font-variant-numeric: tabular-nums;
+}
+
+.lm-form .field small {
+  color: var(--muted, #56635e);
+  font-weight: 450;
+}
+
+.lm-form .field textarea {
+  min-height: 158px;
+  resize: vertical;
+}
+
+.lm-form-actions > .btn-primary {
+  flex: 1 1 auto;
+}
+
+.lm-form .lm-delete-trigger {
+  justify-self: center;
+  color: #963832;
+}
+
+.lm-delete-dialog {
+  width: min(calc(100% - 36px), 340px);
+  max-width: none;
+  padding: 22px;
+  border: 1px solid #e0e7e4;
+  border-radius: 23px;
+  background: #fff;
+  color: #1a2b27;
+  box-shadow: 0 24px 80px #1730273b;
+}
+
+.lm-delete-dialog::backdrop {
+  background: #14272375;
+}
+
+.lm-delete-dialog h2 {
+  margin: 14px 0 4px;
+  font-size: 1.125rem;
+}
+
+.lm-delete-dialog p {
+  margin: 0 0 20px;
+  color: #546460;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.lm-delete-symbol {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border-radius: 15px;
+  background: #f9eae6;
+  color: #983731;
+}
+
+.lm-note-search {
+  display: flex;
+  min-height: 54px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  border: 1px solid var(--line, #dbe5df);
+  border-radius: 15px;
+  background: #fff;
+  color: #52645e;
+}
+
+.lm-note-search:focus-within {
+  border-color: #307167;
+  box-shadow: 0 0 0 1px #307167;
+}
+
+.lm-note-search > svg {
+  flex-shrink: 0;
+}
+
+.lm-note-search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 50px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #182724;
+  font: inherit;
+  font-size: 1rem;
+}
+
+.lm-note-search input::placeholder {
+  color: #60706b;
+  opacity: 1;
+}
+
+.lm-note-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.lm-note-search .lm-clear-search {
+  min-width: 44px;
+  min-height: 44px;
+  margin-right: -6px;
+  background: transparent;
+  color: #4a5c57;
+}
+
+.lm-note-search .lm-clear-search[hidden],
+.lm-note-filters:empty {
+  display: none;
+}
+
+.lm-note-filters,
+.lm-note-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lm-note-filters {
+  margin-top: 10px;
+}
+
+.lm-note-tag.chip {
+  display: inline-flex;
+  min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid #dbe6e0;
+  border-radius: 20px;
+  background: #edf3ef;
+  color: #345952;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.lm-note-tag.chip.lm-tag-active {
+  border-color: #a2c6bb;
+  background: #d5ebe4;
+  color: #154f44;
+}
+
+.lm-note-tag.chip.lm-tag-small {
+  min-height: 44px;
+  padding: 2px 8px;
+  font-size: 0.75rem;
+}
+
+.lm-results-count {
+  margin: 0 0 10px;
+  color: var(--muted, #536460);
+  font-size: 0.8125rem;
+  font-weight: 620;
+}
+
+.lm-notes-list {
+  display: grid;
+  gap: 10px;
+}
+
+.lm-note-card {
+  padding: 0;
+  overflow: hidden;
+}
+
+.lm-note-open {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 14px 13px;
+  border: 0;
+  background: transparent;
+  color: var(--ink, #172322);
+  text-align: left;
+  cursor: pointer;
+}
+
+.lm-note-open:focus-visible {
+  outline-offset: -3px;
+}
+
+.lm-note-copy {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.lm-note-open .lm-note-symbol {
+  background: #e7efeb;
+  color: #3d6760;
+}
+
+.lm-note-chevron {
+  margin-top: 4px;
+}
+
+.lm-note-excerpt {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--muted, #56655e);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.lm-note-card-tags {
+  padding: 0 13px 12px 64px;
+}

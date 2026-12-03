@@ -1,0 +1,7 @@
+{
+  "folders": [{ "path": "." }],
+  "settings": {
+    "files.exclude": { "**/node_modules": true, "**/.gradle": true },
+    "search.exclude": { "**/dist": true, "**/android/app/build": true }
+  }
+}

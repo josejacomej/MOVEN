@@ -1,0 +1,191 @@
+.lm-nutrition-tabs.segment {
+  background: #edf1f8;
+}
+
+.lm-nutrition-tabs.segment button {
+  min-height: 42px;
+}
+
+.lm-nutrition-date.lm-meal-day {
+  padding: 9px;
+}
+
+.lm-nutrition-date .lm-nutrition-date-form {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  padding-top: 6px;
+}
+
+.lm-nutrition-date-form input {
+  min-width: 0;
+  width: 100%;
+}
+
+.lm-nutrition-summary {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+  border-color: #f4d5bd;
+  background: linear-gradient(145deg, #fff8f1, #fff2e3);
+}
+
+.lm-nutrition-summary-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.lm-nutrition-summary-head h2,
+.lm-nutrition-group-head h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.lm-nutrition-summary-head p {
+  margin: 4px 0 0;
+  color: #784d37;
+  font-size: 12px;
+}
+
+.leading.lm-meal-tint {
+  color: #a9400d;
+  background: #ffead2;
+}
+
+.lm-nutrition-summary dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+  margin: 0;
+}
+
+.lm-nutrition-summary dl > div {
+  min-width: 0;
+  padding: 8px 4px 8px 8px;
+  border-radius: 10px;
+  background: #fffaf6;
+}
+
+.lm-nutrition-summary dt {
+  color: #79533f;
+  font-size: 10px;
+  font-weight: 680;
+  overflow-wrap: anywhere;
+}
+
+.lm-nutrition-summary dd {
+  margin: 4px 0 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.lm-nutrition-summary dd span {
+  color: #79533f;
+  font-size: 10px;
+}
+
+.lm-nutrition-create {
+  justify-self: start;
+}
+
+.lm-nutrition-group-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.lm-nutrition-group-head .badge,
+.lm-meal-planned.badge {
+  color: #8e3811;
+  background: #fff0dd;
+}
+
+.lm-meal-done.badge {
+  color: #136440;
+  background: #e3f7ec;
+}
+
+.lm-nutrition-empty {
+  margin: 0;
+  padding: 14px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.lm-recipe-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+}
+
+.lm-recipe-content {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.lm-recipe-content > div {
+  min-width: 0;
+}
+
+.lm-recipe-content h3 {
+  margin: 0;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.lm-recipe-content p,
+.lm-nutrition-manual {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.lm-recipe-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.lm-nutrition-manual {
+  padding-bottom: 8px;
+}
+
+.lm-nutrition-save-recipe {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 48px;
+  padding: 10px 14px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 680;
+}
+
+.lm-nutrition-save-recipe input {
+  width: 19px;
+  height: 19px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+.lm-nutrition-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 375px) {
+  .lm-nutrition-summary dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
