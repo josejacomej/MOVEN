@@ -68,7 +68,11 @@ export function inspectEnvironment() {
     javaReady: java.major !== null && java.major >= 25,
     sdk,
     compileSdk: api,
-    platformReady: Boolean(sdk && fs.existsSync(path.join(sdk, 'platforms', `android-${api}`, 'android.jar'))),
+    platformReady: Boolean(
+      sdk && [`android-${api}`, `android-${api}.0`].some(folder =>
+        fs.existsSync(path.join(sdk, 'platforms', folder, 'android.jar'))
+      )
+    ),
     buildToolsReady: buildToolsInstalled(sdk),
     adbReady: Boolean(platformTools && fs.existsSync(platformTools)),
     androidReady: fs.existsSync(path.join(projectRoot, 'android', 'app', 'build.gradle')),

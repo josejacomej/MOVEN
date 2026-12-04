@@ -12,10 +12,16 @@ import { registerDataTransfer } from './data-transfer.js';
 import { registerNativeFeatures } from './native-features.js';
 import { periodLabel } from './finance-settings.js';
 import { translateUI } from './translations.js';
-import { renderHome, renderFitPage } from './home.js';
+import { renderHome, renderFitPage, registerHomeActions } from './home.js';
+import { registerProgress } from './progress.js';
 import './settings.css';
 import './data-transfer.css';
 import './theme.css';
+import './finance-v03.css';
+import './gym-nutrition-v03.css';
+import './habits-med-v03.css';
+import './progress.css';
+import { finishSplash } from './startup.js';
 
 const icons = {
   home: '<path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 21v-7h6v7"/>',
@@ -149,6 +155,7 @@ async function save(message) {
   const revision = ++saveRevision;
   try {
     app.state.settings = normalizeSettings(app.state.settings);
+    app.refreshNutritionSnapshots?.();
     await storage.save(app.state);
     if (revision === saveRevision) { saveWarning.hidden = true; toast(message); }
     applySettings();
@@ -163,7 +170,9 @@ async function save(message) {
 }
 async function commitState(next, message) {
   try {
-    const state = validateState(structuredClone(next));
+    const snapshot = structuredClone(next);
+    app.refreshNutritionSnapshots?.(snapshot);
+    const state = validateState(snapshot);
     await storage.save(state);
     app.state = state;
     applySettings();
@@ -236,6 +245,8 @@ registerMoneyNotes(app);
 registerGymNutrition(app);
 registerDayModules(app);
 registerPlanning(app);
+registerProgress(app);
+registerHomeActions(app);
 registerSettings(app);
 applySettings();
 
@@ -378,4 +389,10 @@ if (Capacitor.isNativePlatform()) {
 registerNativeFeatures(app);
 applySettings();
 render();
-void app.syncNativeFeatures();
+finishSplash();
+// Persist idempotent migrations before the native widget reads Preferences.
+if (storage.canSave) {
+  void storage.save(app.state).then(() => app.syncNativeFeatures()).catch(() => {
+    showSaveWarning(t('No se pudieron guardar las actualizaciones de tus registros. Vuelve a intentarlo.', 'Could not save updates to your records. Please try again.'));
+  });
+}

@@ -14,16 +14,20 @@ public class MovenWidgetPlugin extends Plugin {
     @PluginMethod
     public void refresh(PluginCall call) {
         MovenTodayWidget.refreshAll(getContext());
+        MovenQuickWidget.refreshAll(getContext());
         call.resolve();
     }
 
     @PluginMethod
     public void requestPin(PluginCall call) {
         AppWidgetManager manager = AppWidgetManager.getInstance(getContext());
+        String kind = "quick".equals(call.getString("kind", "full")) ? "quick" : "full";
+        Class<?> provider = "quick".equals(kind) ? MovenQuickWidget.class : MovenTodayWidget.class;
         boolean supported = manager.isRequestPinAppWidgetSupported();
-        if (supported) supported = manager.requestPinAppWidget(new ComponentName(getContext(), MovenTodayWidget.class), null, null);
+        if (supported) supported = manager.requestPinAppWidget(new ComponentName(getContext(), provider), null, null);
         JSObject result = new JSObject();
         result.put("supported", supported);
+        result.put("kind", kind);
         call.resolve(result);
     }
 }

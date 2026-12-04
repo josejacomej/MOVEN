@@ -1,0 +1,609 @@
+[
+  {
+    "id": "usda-1105314",
+    "name": "Banano crudo",
+    "nameEn": "Bananas, ripe and slightly ripe, raw",
+    "description": "Bananas, ripe and slightly ripe, raw",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/1105314/nutrients",
+    "fdcId": 1105314,
+    "dataType": "Foundation",
+    "energyNutrient": "Energy",
+    "per100g": {
+      "calories": 97,
+      "protein": 0.74,
+      "carbs": 23,
+      "fat": 0.29
+    }
+  },
+  {
+    "id": "usda-2346396",
+    "name": "Avena en hojuelas, seca",
+    "nameEn": "Oats, whole grain, rolled, old fashioned",
+    "description": "Oats, whole grain, rolled, old fashioned",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/2346396/nutrients",
+    "fdcId": 2346396,
+    "dataType": "Foundation",
+    "energyNutrient": "Energy (Atwater Specific Factors)",
+    "per100g": {
+      "calories": 379,
+      "protein": 13.5,
+      "carbs": 68.7,
+      "fat": 5.89
+    }
+  },
+  {
+    "id": "usda-331960",
+    "name": "Pechuga de pollo cocida, sin piel",
+    "nameEn": "Chicken, broiler or fryers, breast, skinless, boneless, meat only, cooked, braised",
+    "description": "Chicken, broiler or fryers, breast, skinless, boneless, meat only, cooked, braised",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/331960/nutrients",
+    "fdcId": 331960,
+    "dataType": "Foundation",
+    "energyNutrient": "Energy",
+    "per100g": {
+      "calories": 166,
+      "protein": 32.1,
+      "carbs": 0,
+      "fat": 3.24
+    }
+  },
+  {
+    "id": "usda-334194",
+    "name": "Atún al agua, escurrido",
+    "nameEn": "Fish, tuna, light, canned in water, drained solids",
+    "description": "Fish, tuna, light, canned in water, drained solids",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/334194/nutrients",
+    "fdcId": 334194,
+    "dataType": "Foundation",
+    "energyNutrient": "Energy",
+    "per100g": {
+      "calories": 90,
+      "protein": 19,
+      "carbs": 0.08,
+      "fat": 0.94
+    }
+  },
+  {
+    "id": "usda-2710824",
+    "name": "Aguacate Hass crudo",
+    "nameEn": "Avocado, Hass, peeled, raw",
+    "description": "Avocado, Hass, peeled, raw",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/2710824/nutrients",
+    "fdcId": 2710824,
+    "dataType": "Foundation",
+    "energyNutrient": "Energy (Atwater Specific Factors)",
+    "per100g": {
+      "calories": 206,
+      "protein": 1.81,
+      "carbs": 8.32,
+      "fat": 20.3
+    }
+  },
+  {
+    "id": "usda-330137",
+    "name": "Yogur griego natural sin grasa",
+    "nameEn": "Yogurt, Greek, plain, nonfat",
+    "description": "Yogurt, Greek, plain, nonfat",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/330137/nutrients",
+    "fdcId": 330137,
+    "dataType": "Foundation",
+    "energyNutrient": "Energy",
+    "per100g": {
+      "calories": 61,
+      "protein": 10.3,
+      "carbs": 3.64,
+      "fat": 0.37
+    }
+  },
+  {
+    "id": "usda-2259793",
+    "name": "Yogur natural entero",
+    "nameEn": "Yogurt, plain, whole milk",
+    "description": "Yogurt, plain, whole milk",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/2259793/nutrients",
+    "fdcId": 2259793,
+    "dataType": "Foundation",
+    "energyNutrient": "Energy (Atwater Specific Factors)",
+    "per100g": {
+      "calories": 77.3,
+      "protein": 3.82,
+      "carbs": 5.57,
+      "fat": 4.48
+    }
+  },
+  {
+    "id": "usda-746782",
+    "name": "Leche entera",
+    "nameEn": "Milk, whole, 3.25% milkfat, with added vitamin D",
+    "description": "Milk, whole, 3.25% milkfat, with added vitamin D",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/746782/nutrients",
+    "fdcId": 746782,
+    "dataType": "Foundation",
+    "energyNutrient": "Energy",
+    "per100g": {
+      "calories": 60,
+      "protein": 3.27,
+      "carbs": 4.63,
+      "fat": 3.2
+    }
+  },
+  {
+    "id": "usda-746778",
+    "name": "Leche semidescremada, 2% grasa",
+    "nameEn": "Milk, reduced fat, fluid, 2% milkfat, with added vitamin A and vitamin D",
+    "description": "Milk, reduced fat, fluid, 2% milkfat, with added vitamin A and vitamin D",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/746778/nutrients",
+    "fdcId": 746778,
+    "dataType": "Foundation",
+    "energyNutrient": "Energy",
+    "per100g": {
+      "calories": 50,
+      "protein": 3.36,
+      "carbs": 4.9,
+      "fat": 1.9
+    }
+  },
+  {
+    "id": "usda-1999630",
+    "name": "Bebida de soya sin azúcar",
+    "nameEn": "Soy milk, unsweetened, plain, shelf stable",
+    "description": "Soy milk, unsweetened, plain, shelf stable",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/1999630/nutrients",
+    "fdcId": 1999630,
+    "dataType": "Foundation",
+    "energyNutrient": "Energy (Atwater Specific Factors)",
+    "per100g": {
+      "calories": 38.5,
+      "protein": 3.55,
+      "carbs": 1.29,
+      "fat": 2.12
+    }
+  },
+  {
+    "id": "usda-2346393",
+    "name": "Almendras crudas",
+    "nameEn": "Nuts, almonds, whole, raw",
+    "description": "Nuts, almonds, whole, raw",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/2346393/nutrients",
+    "fdcId": 2346393,
+    "dataType": "Foundation",
+    "energyNutrient": "Energy (Atwater Specific Factors)",
+    "per100g": {
+      "calories": 584,
+      "protein": 21.5,
+      "carbs": 20,
+      "fat": 51.1
+    }
+  },
+  {
+    "id": "usda-2262072",
+    "name": "Crema de maní",
+    "nameEn": "Peanut butter, creamy",
+    "description": "Peanut butter, creamy",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/2262072/nutrients",
+    "fdcId": 2262072,
+    "dataType": "Foundation",
+    "energyNutrient": "Energy (Atwater Specific Factors)",
+    "per100g": {
+      "calories": 589,
+      "protein": 24,
+      "carbs": 22.7,
+      "fat": 49.4
+    }
+  },
+  {
+    "id": "usda-2758994",
+    "name": "Pan integral",
+    "nameEn": "Bread, 100% whole wheat, commercial",
+    "description": "Bread, 100% whole wheat, commercial",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/2758994/nutrients",
+    "fdcId": 2758994,
+    "dataType": "Foundation",
+    "energyNutrient": "Energy (Atwater General Factors)",
+    "per100g": {
+      "calories": 261,
+      "protein": 12.9,
+      "carbs": 44.5,
+      "fat": 3.5
+    }
+  },
+  {
+    "id": "usda-2758993",
+    "name": "Pan blanco",
+    "nameEn": "Bread, white, commercial",
+    "description": "Bread, white, commercial",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/2758993/nutrients",
+    "fdcId": 2758993,
+    "dataType": "Foundation",
+    "energyNutrient": "Energy (Atwater General Factors)",
+    "per100g": {
+      "calories": 263,
+      "protein": 9.5,
+      "carbs": 50,
+      "fat": 2.84
+    }
+  },
+  {
+    "id": "usda-2258586",
+    "name": "Zanahoria cruda",
+    "nameEn": "Carrots, mature, raw",
+    "description": "Carrots, mature, raw",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/2258586/nutrients",
+    "fdcId": 2258586,
+    "dataType": "Foundation",
+    "energyNutrient": "Energy (Atwater Specific Factors)",
+    "per100g": {
+      "calories": 45,
+      "protein": 0.941,
+      "carbs": 10.3,
+      "fat": 0.351
+    }
+  },
+  {
+    "id": "usda-747447",
+    "name": "Brócoli crudo",
+    "nameEn": "Broccoli, raw",
+    "description": "Broccoli, raw",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/747447/nutrients",
+    "fdcId": 747447,
+    "dataType": "Foundation",
+    "energyNutrient": "Energy",
+    "per100g": {
+      "calories": 31,
+      "protein": 2.57,
+      "carbs": 6.27,
+      "fat": 0.34
+    }
+  },
+  {
+    "id": "usda-321360",
+    "name": "Tomate uva crudo",
+    "nameEn": "Tomatoes, grape, raw",
+    "description": "Tomatoes, grape, raw",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/321360/nutrients",
+    "fdcId": 321360,
+    "dataType": "Foundation",
+    "energyNutrient": "Energy",
+    "per100g": {
+      "calories": 27,
+      "protein": 0.83,
+      "carbs": 5.51,
+      "fat": 0.63
+    }
+  },
+  {
+    "id": "usda-1999633",
+    "name": "Espinaca cruda",
+    "nameEn": "Spinach, mature",
+    "description": "Spinach, mature",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/1999633/nutrients",
+    "fdcId": 1999633,
+    "dataType": "Foundation",
+    "energyNutrient": "Energy (Atwater Specific Factors)",
+    "per100g": {
+      "calories": 21.6,
+      "protein": 2.91,
+      "carbs": 2.64,
+      "fat": 0.604
+    }
+  },
+  {
+    "id": "usda-746771",
+    "name": "Naranja cruda",
+    "nameEn": "Oranges, raw, navels",
+    "description": "Oranges, raw, navels",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/746771/nutrients",
+    "fdcId": 746771,
+    "dataType": "Foundation",
+    "energyNutrient": "Energy",
+    "per100g": {
+      "calories": 47,
+      "protein": 0.91,
+      "carbs": 11.8,
+      "fat": 0.15
+    }
+  },
+  {
+    "id": "usda-1750341",
+    "name": "Manzana gala con piel",
+    "nameEn": "Apples, gala, with skin, raw",
+    "description": "Apples, gala, with skin, raw",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/1750341/nutrients",
+    "fdcId": 1750341,
+    "dataType": "Foundation",
+    "energyNutrient": "Energy (Atwater Specific Factors)",
+    "per100g": {
+      "calories": 54.9,
+      "protein": 0.133,
+      "carbs": 14.8,
+      "fat": 0.15
+    }
+  },
+  {
+    "id": "usda-2346398",
+    "name": "Piña cruda",
+    "nameEn": "Pineapple, raw",
+    "description": "Pineapple, raw",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/2346398/nutrients",
+    "fdcId": 2346398,
+    "dataType": "Foundation",
+    "energyNutrient": "Energy (Atwater Specific Factors)",
+    "per100g": {
+      "calories": 54,
+      "protein": 0.461,
+      "carbs": 14.1,
+      "fat": 0.211
+    }
+  },
+  {
+    "id": "usda-2346404",
+    "name": "Camote crudo, sin piel",
+    "nameEn": "Sweet potatoes, orange flesh, without skin, raw",
+    "description": "Sweet potatoes, orange flesh, without skin, raw",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/2346404/nutrients",
+    "fdcId": 2346404,
+    "dataType": "Foundation",
+    "energyNutrient": "Energy (Atwater Specific Factors)",
+    "per100g": {
+      "calories": 77.4,
+      "protein": 1.58,
+      "carbs": 17.3,
+      "fat": 0.375
+    }
+  },
+  {
+    "id": "usda-2644285",
+    "name": "Frijoles negros en conserva, escurridos",
+    "nameEn": "Beans, black, canned, sodium added, drained and rinsed",
+    "description": "Beans, black, canned, sodium added, drained and rinsed",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/2644285/nutrients",
+    "fdcId": 2644285,
+    "dataType": "Foundation",
+    "energyNutrient": "Energy (Atwater Specific Factors)",
+    "per100g": {
+      "calories": 115,
+      "protein": 6.91,
+      "carbs": 19.8,
+      "fat": 1.27
+    }
+  },
+  {
+    "id": "usda-2644288",
+    "name": "Garbanzos en conserva, escurridos",
+    "nameEn": "Chickpeas (garbanzo beans, bengal gram), canned, sodium added, drained and rinsed",
+    "description": "Chickpeas (garbanzo beans, bengal gram), canned, sodium added, drained and rinsed",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/2644288/nutrients",
+    "fdcId": 2644288,
+    "dataType": "Foundation",
+    "energyNutrient": "Energy (Atwater Specific Factors)",
+    "per100g": {
+      "calories": 133,
+      "protein": 7.02,
+      "carbs": 20.3,
+      "fat": 3.1
+    }
+  },
+  {
+    "id": "usda-2512381",
+    "name": "Arroz blanco crudo",
+    "nameEn": "Rice, white, long grain, unenriched, raw",
+    "description": "Rice, white, long grain, unenriched, raw",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/2512381/nutrients",
+    "fdcId": 2512381,
+    "dataType": "Foundation",
+    "energyNutrient": "Energy (Atwater Specific Factors)",
+    "per100g": {
+      "calories": 370,
+      "protein": 7.04,
+      "carbs": 80.3,
+      "fat": 1.03
+    }
+  },
+  {
+    "id": "usda-2512380",
+    "name": "Arroz integral crudo",
+    "nameEn": "Rice, brown, long grain, unenriched, raw",
+    "description": "Rice, brown, long grain, unenriched, raw",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/2512380/nutrients",
+    "fdcId": 2512380,
+    "dataType": "Foundation",
+    "energyNutrient": "Energy (Atwater Specific Factors)",
+    "per100g": {
+      "calories": 368,
+      "protein": 7.25,
+      "carbs": 76.7,
+      "fat": 3.31
+    }
+  },
+  {
+    "id": "usda-2646170",
+    "name": "Pechuga de pollo cruda, sin piel",
+    "nameEn": "Chicken, breast, boneless, skinless, raw",
+    "description": "Chicken, breast, boneless, skinless, raw",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/2646170/nutrients",
+    "fdcId": 2646170,
+    "dataType": "Foundation",
+    "energyNutrient": "Energy (Atwater Specific Factors)",
+    "per100g": {
+      "calories": 112,
+      "protein": 22.5,
+      "carbs": 0,
+      "fat": 1.93
+    }
+  },
+  {
+    "id": "usda-2758995",
+    "name": "Pan multigrano",
+    "nameEn": "Bread, mulitgrain, commercial",
+    "description": "Bread, mulitgrain, commercial",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/2758995/nutrients",
+    "fdcId": 2758995,
+    "dataType": "Foundation",
+    "energyNutrient": "Energy (Atwater General Factors)",
+    "per100g": {
+      "calories": 271,
+      "protein": 12.9,
+      "carbs": 43.9,
+      "fat": 4.84
+    }
+  },
+  {
+    "id": "usda-2758984",
+    "name": "Frijoles refritos en conserva",
+    "nameEn": "Refried beans, canned (pinto)",
+    "description": "Refried beans, canned (pinto)",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/2758984/nutrients",
+    "fdcId": 2758984,
+    "dataType": "Foundation",
+    "energyNutrient": "Energy (Atwater General Factors)",
+    "per100g": {
+      "calories": 87.2,
+      "protein": 4.12,
+      "carbs": 13.4,
+      "fat": 1.88
+    }
+  },
+  {
+    "id": "usda-169757",
+    "name": "Arroz blanco cocido sin sal",
+    "nameEn": "Rice, white, long-grain, regular, unenriched, cooked without salt",
+    "description": "Rice, white, long-grain, regular, unenriched, cooked without salt",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/169757/nutrients",
+    "fdcId": 169757,
+    "dataType": "SR Legacy",
+    "energyNutrient": "Energy",
+    "per100g": {
+      "calories": 130,
+      "protein": 2.69,
+      "carbs": 28.2,
+      "fat": 0.28
+    }
+  },
+  {
+    "id": "usda-169704",
+    "name": "Arroz integral cocido",
+    "nameEn": "Rice, brown, long-grain, cooked (Includes foods for USDA's Food Distribution Program)",
+    "description": "Rice, brown, long-grain, cooked (Includes foods for USDA's Food Distribution Program)",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/169704/nutrients",
+    "fdcId": 169704,
+    "dataType": "SR Legacy",
+    "energyNutrient": "Energy",
+    "per100g": {
+      "calories": 123,
+      "protein": 2.74,
+      "carbs": 25.6,
+      "fat": 0.97
+    }
+  },
+  {
+    "id": "usda-168917",
+    "name": "Quinoa cocida",
+    "nameEn": "Quinoa, cooked",
+    "description": "Quinoa, cooked",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/168917/nutrients",
+    "fdcId": 168917,
+    "dataType": "SR Legacy",
+    "energyNutrient": "Energy",
+    "per100g": {
+      "calories": 120,
+      "protein": 4.4,
+      "carbs": 21.3,
+      "fat": 1.92
+    }
+  },
+  {
+    "id": "usda-172421",
+    "name": "Lentejas cocidas sin sal",
+    "nameEn": "Lentils, mature seeds, cooked, boiled, without salt",
+    "description": "Lentils, mature seeds, cooked, boiled, without salt",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/172421/nutrients",
+    "fdcId": 172421,
+    "dataType": "SR Legacy",
+    "energyNutrient": "Energy",
+    "per100g": {
+      "calories": 116,
+      "protein": 9.02,
+      "carbs": 20.1,
+      "fat": 0.38
+    }
+  },
+  {
+    "id": "usda-173424",
+    "name": "Huevo cocido",
+    "nameEn": "Egg, whole, cooked, hard-boiled",
+    "description": "Egg, whole, cooked, hard-boiled",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/173424/nutrients",
+    "fdcId": 173424,
+    "dataType": "SR Legacy",
+    "energyNutrient": "Energy",
+    "per100g": {
+      "calories": 155,
+      "protein": 12.6,
+      "carbs": 1.12,
+      "fat": 10.6
+    }
+  },
+  {
+    "id": "usda-169926",
+    "name": "Papaya cruda",
+    "nameEn": "Papayas, raw",
+    "description": "Papayas, raw",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/169926/nutrients",
+    "fdcId": 169926,
+    "dataType": "SR Legacy",
+    "energyNutrient": "Energy",
+    "per100g": {
+      "calories": 43,
+      "protein": 0.47,
+      "carbs": 10.8,
+      "fat": 0.26
+    }
+  },
+  {
+    "id": "usda-170440",
+    "name": "Papa cocida, sin piel ni sal",
+    "nameEn": "Potatoes, boiled, cooked without skin, flesh, without salt",
+    "description": "Potatoes, boiled, cooked without skin, flesh, without salt",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/170440/nutrients",
+    "fdcId": 170440,
+    "dataType": "SR Legacy",
+    "energyNutrient": "Energy",
+    "per100g": {
+      "calories": 86,
+      "protein": 1.71,
+      "carbs": 20,
+      "fat": 0.1
+    }
+  },
+  {
+    "id": "usda-169967",
+    "name": "Brócoli cocido sin sal",
+    "nameEn": "Broccoli, cooked, boiled, drained, without salt",
+    "description": "Broccoli, cooked, boiled, drained, without salt",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/169967/nutrients",
+    "fdcId": 169967,
+    "dataType": "SR Legacy",
+    "energyNutrient": "Energy",
+    "per100g": {
+      "calories": 35,
+      "protein": 2.38,
+      "carbs": 7.18,
+      "fat": 0.41
+    }
+  },
+  {
+    "id": "usda-171413",
+    "name": "Aceite de oliva",
+    "nameEn": "Oil, olive, salad or cooking",
+    "description": "Oil, olive, salad or cooking",
+    "sourceUrl": "https://fdc.nal.usda.gov/food-details/171413/nutrients",
+    "fdcId": 171413,
+    "dataType": "SR Legacy",
+    "per100g": {
+      "calories": 884,
+      "protein": 0,
+      "carbs": 0,
+      "fat": 100
+    }
+  }
+]

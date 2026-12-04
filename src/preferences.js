@@ -1,4 +1,4 @@
-export const HOME_SECTIONS = ['attention', 'money', 'gym', 'nutrition', 'agenda', 'fit', 'completed'];
+export const HOME_SECTIONS = ['attention', 'money', 'progress', 'gym', 'nutrition', 'agenda', 'fit', 'completed'];
 export const CURRENCIES = ['USD', 'EUR', 'COP', 'MXN', 'PEN', 'ARS', 'GBP'];
 
 export function defaultSettings() {
@@ -6,7 +6,7 @@ export function defaultSettings() {
     theme: 'system', language: 'es', currency: 'USD', weekStartsOn: 1, monthStartsOn: 1,
     calendarView: 'month', calendarSort: 'time', homeOrder: [...HOME_SECTIONS], hiddenHomeSections: [],
     notifications: { enabled: false, reminders: true, medication: true, capture: false, captureTime: '20:00' },
-    widget: { showBalance: true, showHabits: true, showReminder: true },
+    widget: { showBalance: true, showHabits: true, showReminder: true, showMedication: true, showActivity: true },
   };
 }
 
@@ -15,6 +15,7 @@ export function normalizeSettings(value) {
   const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   const choice = (key, choices) => choices.includes(source[key]) ? source[key] : base[key];
   const order = Array.isArray(source.homeOrder) ? [...new Set(source.homeOrder.filter(id => HOME_SECTIONS.includes(id)))] : [];
+  if (order.length && !order.includes('progress')) order.splice(Math.max(0, order.indexOf('money') + 1), 0, 'progress');
   const notifications = source.notifications && typeof source.notifications === 'object' ? source.notifications : {};
   const widget = source.widget && typeof source.widget === 'object' ? source.widget : {};
   const bool = (object, key, fallback) => typeof object[key] === 'boolean' ? object[key] : fallback;
@@ -30,7 +31,7 @@ export function normalizeSettings(value) {
       medication: bool(notifications, 'medication', true), capture: bool(notifications, 'capture', false),
       captureTime: /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(notifications.captureTime) ? notifications.captureTime : '20:00',
     },
-    widget: { showBalance: bool(widget, 'showBalance', true), showHabits: bool(widget, 'showHabits', true), showReminder: bool(widget, 'showReminder', true) },
+    widget: { showBalance: bool(widget, 'showBalance', true), showHabits: bool(widget, 'showHabits', true), showReminder: bool(widget, 'showReminder', true), showMedication: bool(widget, 'showMedication', true), showActivity: bool(widget, 'showActivity', true) },
   };
 }
 

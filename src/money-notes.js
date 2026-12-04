@@ -1,9 +1,5 @@
 import { SUPPORTED_CURRENCIES, normalizeCurrency, recordCurrency, financialPeriod, financialPeriodForMonth, periodLabel } from './finance-settings.js';
-
-const categories = {
-  expense: ['Alimentación', 'Transporte', 'Salud', 'Casa', 'Compras', 'Ocio', 'Otros gastos'],
-  income: ['Sueldo', 'Trabajo independiente', 'Reembolso', 'Otros ingresos'],
-};
+import { ensureFinanceState, ensureLegacyAccount, ensureMoneyCategory, financeSnapshot, financeCharts, registerFinanceLedger } from './finance-ledger.js';
 
 export function seedMoneyNotes(app) {
   const month = app.today.slice(0, 7);
@@ -54,10 +50,16 @@ export function getBudgetSummaries(budgets, movements, month, options = {}) {
   const spending = new Map();
   for (const movement of movements) {
     if (movement.type !== 'expense' || movement.date < period.start || movement.date >= period.nextStart || recordCurrency(movement) !== currency) continue;
-    spending.set(movement.category, (spending.get(movement.category) ?? 0) + movement.cents);
+    const key = movement.categoryId || movement.category;
+    spending.set(key, (spending.get(key) ?? 0) + movement.cents);
+    if (movement.subcategoryId) {
+      const subkey = `${key}\0${movement.subcategoryId}`;
+      spending.set(subkey, (spending.get(subkey) ?? 0) + movement.cents);
+    }
   }
   return budgets.filter((budget) => budget.month === period.key && recordCurrency(budget) === currency).map((budget) => {
-    const spent = spending.get(budget.category) ?? 0;
+    const key = budget.categoryId || budget.category;
+    const spent = spending.get(budget.subcategoryId ? `${key}\0${budget.subcategoryId}` : key) ?? 0;
     return { ...budget, spent, available: budget.limit - spent };
   });
 }
@@ -91,8 +93,9 @@ export function registerMoneyNotes(app) {
   let noteQuery = '';
   let noteTag = '';
 
-  app.state.budgets ??= [];
+  ensureFinanceState(app.state);
   app.moneyTotals = () => getMoneyTotals(app.state.movements, app.today, settings());
+  app.moneyInsights = (day = app.today) => financeSnapshot(app.state, day, settings());
 
   const addButton = (label, route, params) => `
     <button type="button" class="btn btn-primary" ${nav(route, params)}>
@@ -106,7 +109,7 @@ export function registerMoneyNotes(app) {
   };
 
   function moneyParams(month, view, currency = selectedCurrency()) {
-    return { ...(month !== currentMonth() && { month }), ...(view === 'budgets' && { view }), ...(currency !== selectedCurrency() && { currency }) };
+    return { ...(month !== currentMonth() && { month }), ...(view !== 'movements' && { view }), ...(currency !== selectedCurrency() && { currency }) };
   }
 
   function showMoney(month, view, currency) {
@@ -127,6 +130,7 @@ export function registerMoneyNotes(app) {
   }
 
   app.register('money', ({ month = currentMonth(), view = 'movements', currency: currencyParam } = {}) => {
+    ensureFinanceState(app.state);
     const currency = normalizeCurrency(currencyParam, selectedCurrency());
     const options = { ...settings(), currency };
     const { income, expenses, balance } = getMoneyTotals(app.state.movements, month, options);
@@ -137,7 +141,10 @@ export function registerMoneyNotes(app) {
       .sort((a, b) => b.date.localeCompare(a.date));
     const movementRows = movements.map((movement) => {
       const isIncome = movement.type === 'income';
-      const metadata = [movement.memo && movement.category, app.date(movement.date)].filter(Boolean).join(' · ');
+      const account = app.state.accounts.find((item) => item.id === movement.accountId);
+      const category = app.state.moneyCategories.find((item) => item.id === movement.categoryId);
+      const subcategory = category?.subcategories.find((item) => item.id === movement.subcategoryId);
+      const metadata = [movement.memo && categoryLabel(category?.name ?? movement.category), subcategory?.name ?? movement.subcategory, account?.name, app.date(movement.date)].filter(Boolean).join(' · ');
       return `
         <button type="button" class="list-row lm-movement-row" ${nav('movement-edit', { id: movement.id, month })}>
           <span class="leading ${isIncome ? 'lm-money-income' : 'lm-money-expense'}">${icon(isIncome ? 'arrow-down-left' : 'arrow-up-right', 19)}</span>
@@ -147,21 +154,22 @@ export function registerMoneyNotes(app) {
         </button>`;
     }).join('');
     const budgets = budgetView ? getBudgetSummaries(app.state.budgets, app.state.movements, month, options) : [];
+    const snapshot = financeSnapshot(app.state, month === currentMonth() ? app.today : month, options);
+    const extraView = view === 'accounts' ? app.financeAccounts() : view === 'categories' ? app.financeCategories() : view === 'statistics' ? financeCharts(app, snapshot) : null;
 
     return app.page({
       title: t('Dinero', 'Money'),
       body: `
         <label class="field"><span>${t('Moneda consultada', 'Display currency')}</span><select data-money-currency data-month="${esc(month)}" data-view="${esc(view)}">${currencyOptions(currency)}</select></label>
         <div class="lm-money-views segment" aria-label="${t('Vistas de Dinero', 'Money views')}">
-          <button type="button" data-action="money-view" data-month="${esc(month)}" data-currency="${currency}" data-view="movements" aria-pressed="${!budgetView}">${t('Resumen', 'Summary')}</button>
-          <button type="button" data-action="money-view" data-month="${esc(month)}" data-currency="${currency}" data-view="budgets" aria-pressed="${budgetView}">${t('Presupuestos', 'Budgets')}</button>
+          ${[['movements', t('Resumen', 'Summary')], ['accounts', t('Cuentas', 'Accounts')], ['budgets', t('Presupuestos', 'Budgets')], ['categories', t('Categorías', 'Categories')], ['statistics', t('Estadísticas', 'Statistics')]].map(([key, title]) => `<button type="button" data-action="money-view" data-month="${esc(month)}" data-currency="${currency}" data-view="${key}" aria-pressed="${view === key}">${title}</button>`).join('')}
         </div>
         <div class="card lm-money-month-picker">
           <button class="icon-btn" type="button" data-action="money-month" data-month="${esc(month)}" data-currency="${currency}" data-view="${view}" data-step="-1" aria-label="${t('Período anterior', 'Previous period')}">${icon('chevron-left', 19)}</button>
           <strong>${esc(label)}</strong>
           <button class="icon-btn" type="button" data-action="money-month" data-month="${esc(month)}" data-currency="${currency}" data-view="${view}" data-step="1" aria-label="${t('Período siguiente', 'Next period')}">${icon('chevron-right', 19)}</button>
         </div>
-        ${budgetView ? `<section class="lm-budget-section" aria-label="${t('Presupuestos', 'Budgets')}">
+        ${extraView ?? (budgetView ? `<section class="lm-budget-section" aria-label="${t('Presupuestos', 'Budgets')}">
           ${app.heading(t('Por categoría', 'By category'))}
           ${budgets.length ? budgets.map(budgetCard).join('') : app.empty('target', t('Sin presupuestos este mes', 'No budgets for this period'), t('Define un límite para una categoría de gastos.', 'Set a limit for an expense category.'))}
           <div class="lm-wide-action">${addButton(t('Nuevo presupuesto', 'New budget'), 'budget-new', { month, currency })}</div>
@@ -174,12 +182,13 @@ export function registerMoneyNotes(app) {
             <div><div class="lm-money-stat-label">${icon('arrow-down-left', 16)} ${t('Ingresos', 'Income')}</div><div class="lm-money-stat-value">${esc(app.currency(income, currency))}</div></div>
             <div><div class="lm-money-stat-label">${icon('arrow-up-right', 16)} ${t('Gastos', 'Expenses')}</div><div class="lm-money-stat-value">${esc(app.currency(expenses, currency))}</div></div>
           </div>
+          <div class="finance-current-balance"><span>${t('Saldo actual de cuentas', 'Current account balance')}</span><strong>${esc(app.currency(snapshot.accountBalance, currency))}</strong><small>${t('Incluye saldo inicial y ajustes de todas las fechas', 'Includes opening balances and adjustments from all dates')}</small></div>
         </section>
         <div class="lm-wide-action">${addButton(t('Registrar movimiento', 'Add transaction'), 'movement-new', { month, currency })}</div>
         <section aria-label="${t('Movimientos', 'Transactions')}">
           ${app.heading(t('Movimientos', 'Transactions'))}
           ${movementRows ? `<div class="list-card lm-movements">${movementRows}</div>` : app.empty('receipt', t('Todavía no hay movimientos', 'No transactions yet'), t('Registra un ingreso o un gasto para comenzar.', 'Record income or an expense to get started.'))}
-        </section>`}`,
+        </section>`)}`,
     });
   });
 
@@ -194,11 +203,25 @@ export function registerMoneyNotes(app) {
     return `<label class="field"><span>${t('Moneda', 'Currency')}</span><select name="currency" required>${currencyOptions(currency)}</select></label>`;
   }
 
-  function categoryOptions(type, category = '') {
-    const labels = categories[type].includes(category) || !category ? categories[type] : [category, ...categories[type]];
+  function categoryOptions(type, category = '', categoryId = '') {
+    const items = app.state.moneyCategories.filter((item) => item.type === type && (!item.archived || item.id === categoryId || item.name === category));
     return `
       <option value="" disabled${!category ? ' selected' : ''}>${t('Selecciona una categoría', 'Select a category')}</option>
-      ${labels.map((label) => `<option value="${esc(label)}"${category === label ? ' selected' : ''}>${esc(categoryLabel(label))}</option>`).join('')}`;
+      ${items.map((item) => `<option value="${esc(item.id)}"${categoryId === item.id || (!categoryId && category === item.name) ? ' selected' : ''}>${esc(categoryLabel(item.name))}${item.archived ? ` (${t('Archivada', 'Archived')})` : ''}</option>`).join('')}`;
+  }
+
+  function subcategoryOptions(categoryId, selected = '') {
+    const items = app.state.moneyCategories.find((item) => item.id === categoryId)?.subcategories ?? [];
+    return `<option value="">${t('Sin subcategoría', 'No subcategory')}</option>${items.filter((item) => !item.archived || item.id === selected).map((item) => `<option value="${esc(item.id)}"${item.id === selected ? ' selected' : ''}>${esc(item.name)}${item.archived ? ` (${t('Archivada', 'Archived')})` : ''}</option>`).join('')}`;
+  }
+
+  function readCategory(data, type, existing) {
+    const value = String(data.get('categoryId') || data.get('category') || '').trim();
+    const category = app.state.moneyCategories.find((item) => item.type === type && (item.id === value || item.name === value));
+    if (category) return !category.archived || category.id === existing?.categoryId ? category : null;
+    // Older callers supply category names rather than ids.
+    if (value && !app.state.moneyCategories.some((item) => item.id === value)) return ensureMoneyCategory(app.state, type, value);
+    return null;
   }
 
   function categoryLabel(category) {
@@ -206,25 +229,29 @@ export function registerMoneyNotes(app) {
     return translations[category] ? t(category, translations[category]) : category;
   }
 
-  function amountField(label, cents = 0) {
-    return `<label class="field lm-money-input"><span>${label}</span><input name="amount" type="text" inputmode="decimal" pattern="([0-9]{1,9}([.,][0-9]{1,2})?|[.,][0-9]{1,2})" title="${t('Usa hasta dos decimales, separados por punto o coma.', 'Use up to two decimal places, separated by a dot or comma.')}" placeholder="0.00" value="${cents ? (cents / 100).toFixed(2) : ''}" required></label>`;
+  function amountField(label, cents = 0, signed = false) {
+    return `<label class="field lm-money-input"><span>${label}</span><input name="amount" type="text" inputmode="decimal" pattern="${signed ? '-?' : ''}([0-9]{1,9}([.,][0-9]{1,2})?|[.,][0-9]{1,2})" title="${t('Usa hasta dos decimales, separados por punto o coma.', 'Use up to two decimal places, separated by a dot or comma.')}" placeholder="0.00" value="${cents || signed ? (cents / 100).toFixed(2) : ''}" required></label>`;
   }
 
-  function amountCents(data, form) {
+  function amountCents(data, form, signed = false) {
     const amount = String(data.get('amount') ?? '').trim();
     const cents = Math.round(Number(amount.replace(',', '.')) * 100);
-    if (/^(?:[0-9]{1,9}(?:[.,][0-9]{1,2})?|[.,][0-9]{1,2})$/.test(amount) && Number.isSafeInteger(cents) && cents > 0) return cents;
-    app.toast(t('Ingresa un monto mayor a cero', 'Enter an amount greater than zero'));
-    form.elements.amount.focus();
+    const pattern = signed ? /^-?(?:[0-9]{1,9}(?:[.,][0-9]{1,2})?|[.,][0-9]{1,2})$/ : /^(?:[0-9]{1,9}(?:[.,][0-9]{1,2})?|[.,][0-9]{1,2})$/;
+    if (pattern.test(amount) && Number.isSafeInteger(cents) && (signed || cents > 0)) return cents;
+    app.toast(signed ? t('Ingresa un saldo válido con hasta dos decimales', 'Enter a valid balance with up to two decimals') : t('Ingresa un monto mayor a cero', 'Enter an amount greater than zero'));
+    form.elements.amount?.focus();
     return null;
   }
 
   function movementForm({ id, month = currentMonth(), currency: currencyParam } = {}) {
+    ensureFinanceState(app.state);
     const existing = app.state.movements.find((movement) => movement.id === id);
     if (id && !existing) return missingRecord(t('Movimiento', 'Transaction'), 'money');
     const currency = existing ? recordCurrency(existing) : normalizeCurrency(currencyParam, selectedCurrency());
     const defaultDate = month === currentMonth() ? app.today : financialPeriodForMonth(month, settings().monthStartsOn).start;
     const { type, cents, category, date, memo } = existing || { type: 'expense', cents: 0, category: '', date: defaultDate, memo: '' };
+    const account = app.state.accounts.find((item) => item.id === existing?.accountId) ?? app.state.accounts.find((item) => !item.archived && item.currency === currency) ?? app.state.accounts.find((item) => !item.archived);
+    if (!account) return app.page({ title: t('Nuevo movimiento', 'New transaction'), back: true, body: app.empty('wallet', t('Primero crea una cuenta', 'Create an account first'), t('Elige un nombre, una moneda y tu saldo inicial.', 'Choose a name, a currency and an opening balance.'), addButton(t('Nueva cuenta', 'New account'), 'account-new')) });
     return app.page({
       title: existing ? t('Editar movimiento', 'Edit transaction') : t('Nuevo movimiento', 'New transaction'),
       back: true,
@@ -237,9 +264,11 @@ export function registerMoneyNotes(app) {
               <label><input type="radio" name="type" value="income" ${type === 'income' ? 'checked' : ''}>${icon('arrow-down-left', 17)} ${t('Ingreso', 'Income')}</label>
             </div>
           </fieldset>
-          ${currencyField(currency)}
+          <label class="field"><span>${t('Cuenta', 'Account')}</span><select name="accountId" required>${app.financeAccountOptions(account?.id)}</select><small>${t('La moneda depende de la cuenta seleccionada.', 'The currency follows the selected account.')}</small></label>
+          <label class="field"><span>${t('Moneda', 'Currency')}</span><select name="currency" disabled>${currencyOptions(account?.currency ?? currency)}</select></label>
           ${amountField(t('Monto', 'Amount'), cents)}
-          <label class="field"><span>${t('Categoría', 'Category')}</span><select name="category" required>${categoryOptions(type, category)}</select></label>
+          <label class="field"><span>${t('Categoría', 'Category')}</span><select name="category" required>${categoryOptions(type, category, existing?.categoryId)}</select></label>
+          <label class="field"><span>${t('Subcategoría (opcional)', 'Subcategory (optional)')}</span><select name="subcategoryId">${subcategoryOptions(existing?.categoryId, existing?.subcategoryId)}</select></label>
           <label class="field"><span>${t('Fecha', 'Date')}</span><input name="date" type="date" value="${esc(date)}" required></label>
           <label class="field"><span>${t('Descripción', 'Description')} <small>${t('(opcional)', '(optional)')}</small></span><input name="memo" type="text" value="${esc(memo || '')}" placeholder="${t('Ej. Supermercado', 'E.g. Supermarket')}" maxlength="100"></label>
           <div class="form-actions lm-form-actions">
@@ -276,8 +305,16 @@ export function registerMoneyNotes(app) {
       showMoney(target.dataset.month, target.dataset.view, normalizeCurrency(target.value, selectedCurrency()));
       return;
     }
-    if (target.name !== 'type' || target.form?.dataset.form !== 'movement-save') return;
-    target.form.elements.category.innerHTML = categoryOptions(target.value);
+    if (!['movement-save', 'budget-save'].includes(target.form?.dataset.form)) return;
+    if (target.name === 'accountId') {
+      const account = app.state.accounts.find((item) => item.id === target.value);
+      if (account) target.form.elements.currency.value = account.currency;
+    }
+    if (target.name === 'category') target.form.elements.subcategoryId.innerHTML = subcategoryOptions(target.value);
+    if (target.name === 'type') {
+      target.form.elements.category.innerHTML = categoryOptions(target.value);
+      target.form.elements.subcategoryId.innerHTML = subcategoryOptions('');
+    }
   });
   app.action('money-notes-back', () => app.back());
   app.action('movement-delete-open', () => document.getElementById('lm-delete-movement').showModal());
@@ -296,13 +333,26 @@ export function registerMoneyNotes(app) {
     const cents = amountCents(data, form);
     if (cents === null) return;
     const existing = app.state.movements.find((movement) => movement.id === form.dataset.id);
-    const currency = normalizeCurrency(data.get('currency'), existing ? recordCurrency(existing) : selectedCurrency());
+    const type = data.get('type');
+    if (!['income', 'expense'].includes(type)) return;
+    const category = readCategory(data, type, existing);
+    if (!category) return app.toast(t('Selecciona una categoría', 'Select a category'));
+    const requestedAccount = data.get('accountId');
+    let account = app.state.accounts.find((item) => item.id === requestedAccount);
+    if (requestedAccount && (!account || (account.archived && account.id !== existing?.accountId))) return app.toast(t('Selecciona una cuenta disponible', 'Select an available account'));
+    account ??= app.state.accounts.find((item) => item.id === existing?.accountId) ?? ensureLegacyAccount(app.state, normalizeCurrency(data.get('currency'), existing ? recordCurrency(existing) : selectedCurrency()));
+    const currency = account.currency;
+    const subcategoryId = String(data.get('subcategoryId') ?? '');
+    const subcategory = category.subcategories.find((item) => item.id === subcategoryId && (!item.archived || item.id === existing?.subcategoryId));
     const record = {
       id: form.dataset.id || app.id(),
-      type: data.get('type'),
+      type,
       cents,
       currency,
-      category: data.get('category'),
+      accountId: account.id,
+      categoryId: category.id,
+      category: category.id === existing?.categoryId ? existing.category : category.name,
+      ...(subcategory && { subcategoryId: subcategory.id, subcategory: subcategory.name }),
       date: data.get('date'),
       memo: data.get('memo').trim(),
     };
@@ -312,6 +362,7 @@ export function registerMoneyNotes(app) {
   });
 
   function budgetForm({ id, month = currentMonth(), currency: currencyParam } = {}) {
+    ensureFinanceState(app.state);
     const existing = app.state.budgets.find((budget) => budget.id === id);
     if (id && !existing) return missingRecord(t('Presupuesto', 'Budget'), 'money');
     const period = existing?.month ?? month;
@@ -322,7 +373,8 @@ export function registerMoneyNotes(app) {
       subtitle: labelPeriod(period),
       back: true,
       body: `<form class="form-grid lm-form" data-form="budget-save" data-month="${esc(period)}" data-id="${esc(id)}">
-        <label class="field"><span>${t('Categoría de gasto', 'Expense category')}</span><select name="category" required>${categoryOptions('expense', category)}</select></label>
+        <label class="field"><span>${t('Categoría de gasto', 'Expense category')}</span><select name="category" required>${categoryOptions('expense', category, existing?.categoryId)}</select></label>
+        <label class="field"><span>${t('Subcategoría (opcional)', 'Subcategory (optional)')}</span><select name="subcategoryId">${subcategoryOptions(existing?.categoryId, existing?.subcategoryId)}</select></label>
         ${currencyField(currency)}
         ${amountField(t('Límite del período', 'Period limit'), existing?.limit)}
         <div class="form-actions lm-form-actions">
@@ -348,15 +400,17 @@ export function registerMoneyNotes(app) {
     const limit = amountCents(data, form);
     if (limit === null) return;
     const { id, month } = form.dataset;
-    const category = data.get('category');
     const existing = app.state.budgets.find((budget) => budget.id === id);
+    const category = readCategory(data, 'expense', existing);
+    if (!category) return app.toast(t('Selecciona una categoría', 'Select a category'));
+    const subcategory = category.subcategories.find((item) => item.id === data.get('subcategoryId') && (!item.archived || item.id === existing?.subcategoryId));
     const currency = normalizeCurrency(data.get('currency'), existing ? recordCurrency(existing) : selectedCurrency());
-    if (app.state.budgets.some((budget) => budget.id !== id && budget.month === month && budget.category === category && recordCurrency(budget) === currency)) {
+    if (app.state.budgets.some((budget) => budget.id !== id && budget.month === month && (budget.categoryId === category.id || budget.category === category.name) && (budget.subcategoryId || '') === (subcategory?.id || '') && recordCurrency(budget) === currency)) {
       app.toast(t('Esta categoría ya tiene presupuesto en el mes', 'This category already has a budget for the period'));
       form.elements.category.focus();
       return;
     }
-    updateRecord(app.state.budgets, { id: id || app.id(), month, category, limit, currency });
+    updateRecord(app.state.budgets, { id: id || app.id(), month, category: category.id === existing?.categoryId ? existing.category : category.name, categoryId: category.id, ...(subcategory && { subcategoryId: subcategory.id, subcategory: subcategory.name }), limit, currency });
     showMoney(month, 'budgets', currency);
     app.save(t('Presupuesto guardado', 'Budget saved'));
   });
@@ -369,6 +423,9 @@ export function registerMoneyNotes(app) {
     showMoney(removed.month, 'budgets', recordCurrency(removed));
     app.save(t('Presupuesto eliminado', 'Budget deleted'));
   });
+
+  app.financeCategoryLabel = categoryLabel;
+  registerFinanceLedger(app, { currencyOptions, amountField, amountCents, updateRecord, missingRecord, categoryLabel });
 
   function tagButton(tag, variant = '') {
     const isActive = noteTag === normalize(tag);

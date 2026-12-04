@@ -1,0 +1,75 @@
+ACTUALIZAR MOVEN A LA VERSIÓN 0.3
+
+1. Antes de cambiar archivos, abre la versión actual y exporta un respaldo JSON
+   desde Configuración → Tus datos. Guarda el respaldo fuera de la carpeta
+   que vas a actualizar.
+
+2. En la carpeta original del proyecto, revisa y guarda el código con Git:
+
+   git status
+   git add -A
+   git commit -m "Respaldo antes de MOVEN 0.3"
+
+   Si todavía no es un repositorio, ejecuta git init antes. Si no hay cambios
+   pendientes, conserva el commit actual como punto de regreso.
+
+3. Guarda tus ediciones y detén la vista previa con Ctrl+C. Extrae el ZIP.
+   Abre la carpeta archivos y copia TODO SU CONTENIDO dentro de:
+   C:\Users\jose2\OneDrive\Documentos\MOVEN
+   Acepta combinar carpetas y reemplazar archivos con el mismo nombre.
+   Copia el contenido de archivos, no una carpeta llamada archivos.
+   También puedes reemplazar manualmente el código de cada archivo en VS Code.
+   Tu proyecto de OneDrive no se ha modificado durante esta preparación.
+
+   Conserva .git, package-lock.json, android/local.properties y las claves de firma.
+   No copies node_modules, dist ni carpetas de compilación: se regeneran.
+
+4. En PowerShell, dentro de tu proyecto original, ejecuta:
+
+   $env:Path = "C:\Program Files\nodejs;$env:Path"
+   npm.cmd install
+   npm.cmd audit
+   npm.cmd test
+   npm.cmd run build
+   .\iniciar.cmd Sincronizar
+
+   Detente si algún comando muestra un error. Si npm.cmd no está disponible,
+   instala Node.js 24 o posterior con npm y vuelve a abrir la terminal.
+
+5. Abre la vista previa con .\iniciar.cmd y revisa tus pantallas y registros.
+   Usa .\iniciar.cmd Demo para probar datos ficticios; la demostración tiene
+   un almacenamiento separado. Detén la vista previa con Ctrl+C antes de
+   cambiar entre ambos modos. Conserva el respaldo JSON hasta comprobar
+   la actualización. Importa el respaldo solo si necesitas recuperar datos.
+
+6. Cuando el SDK Android esté accesible, ejecuta:
+
+   .\iniciar.cmd Diagnostico
+   .\iniciar.cmd AbrirAndroid
+   .\iniciar.cmd Android
+
+   Revisa en README.md los requisitos de Android Studio, JDK y SDK.
+   El APK de desarrollo se genera en builds/MOVEN-debug.apk. Para actualizar
+   la app instalada, conserva el identificador ec.moven.app y la misma firma.
+   Comprueba en el teléfono los widgets 4 × 4 y 1 × 1, los avisos, la pantalla
+   de apertura y la conservación de tus registros.
+
+7. Después de revisar tus registros y probar la actualización:
+   git add -A
+   git commit -m "MOVEN 0.3: cuentas, progreso, nutrición y widgets"
+   git push
+   Cuando generes y compruebes el APK, puedes adjuntarlo a una Release v0.3.0
+   en GitHub para descargarlo desde el teléfono.
+
+Compatibilidad: los respaldos JSON/Markdown antiguos (versión 1) siguen siendo
+válidos. Los respaldos nuevos usan versión 2 e incluyen cuentas, categorías,
+transferencias, perfil nutricional, ejercicios propios y avances de hábitos.
+Una app anterior no podrá importar los respaldos de versión 2.
+
+Estado de validación: 99 pruebas aprobadas, compilación web, sincronización de
+los 5 plugins Capacitor y XML nativos revisados. Recorridos móviles a 360 y 412 px:
+gasto/saldo en Hoy, Upper personalizada/sesión/historial, macros por gramos y
+consumo, objetivo calórico, hábito al 50%, aplicación de crema, recordatorio y
+búsqueda de nota por etiqueta. Sin errores de consola en esa comprobación.
+La generación del APK y la prueba de widgets/avisos en un dispositivo están
+pendientes porque el SDK Android no está accesible en el entorno de esta entrega.

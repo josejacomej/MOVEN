@@ -6,6 +6,13 @@
   <meta name="theme-color" content="#f4f7fb">
   <meta name="description" content="Tu agenda y tus registros personales en un solo lugar.">
   <title>MOVEN</title>
+  <style>
+    #moven-splash { position:fixed; inset:0; z-index:100; display:grid; place-content:center; justify-items:center; gap:13px; background:#074c48; color:#effff7; font-family:system-ui,sans-serif; transition:opacity .16s ease; }
+    #moven-splash strong { font-size:34px; font-weight:850; letter-spacing:.09em; }
+    #moven-splash small { color:#bcebd7; font-size:13px; letter-spacing:.08em; }
+    #moven-splash.is-ready { opacity:0; pointer-events:none; }
+    @media(prefers-reduced-motion:reduce) { #moven-splash { transition:none; } }
+  </style>
   <link rel="icon" href="mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./src/style.css">
   <link rel="stylesheet" href="./src/money-notes.css">
@@ -16,6 +23,12 @@
   <link rel="stylesheet" href="./src/planning.css">
 </head>
 <body>
+  <div id="moven-splash" role="status" aria-label="MOVEN"><img src="./mark.svg" width="64" height="64" alt=""><strong>MOVEN</strong><small>Move + On</small></div>
+  <script>
+    const splash = document.getElementById('moven-splash');
+    splash.dataset.startedAt = performance.now();
+    setTimeout(() => splash.remove(), 4000);
+  </script>
   <div class="app-shell">
     <a class="skip-link" href="#view">Saltar al contenido</a>
     <header id="topbar" class="topbar"></header>

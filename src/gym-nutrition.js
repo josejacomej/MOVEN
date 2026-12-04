@@ -1,7 +1,14 @@
+import foodCatalog from './food-catalog.json' with { type: 'json' };
+import { EXERCISE_CATALOG, ROUTINE_TEMPLATES, plannedExercises, findExercise, previousWeight, gymInsights } from './exercise-catalog.js';
+import { exerciseVisual, EXERCISE_PATTERNS } from './exercise-visuals.js';
+import { estimateFood, estimateFoods, mealNutrition, calculateNutritionTarget, nutritionInsights, refreshNutritionSnapshots, ACTIVITY_FACTORS, NUTRITION_REFERENCES } from './nutrition-model.js';
+
 export function seedGymNutrition(today) {
   const yesterday = offsetDate(today, -1);
   const tomorrow = offsetDate(today, 1);
   return {
+    customExercises: [],
+    nutritionProfile: { mode: 'manual' },
     routines: [
       {
         id: 'upper-body', title: 'Tren superior', date: today, time: '17:30',
@@ -80,11 +87,6 @@ const nutrients = [
   { id: 'fat', label: 'Grasas', en: 'Fat', unit: 'g' },
 ];
 
-const exerciseKey = (name) => name.trim().toLocaleLowerCase('es');
-const plannedExercises = (routine) => routine.exercises.map((exercise) => (
-  typeof exercise === 'string' ? { name: exercise, sets: 1 } : exercise
-));
-
 function requireText(field, message) {
   const content = field.value.trim();
   if (content) return content;
@@ -100,6 +102,12 @@ export function registerGymNutrition(app) {
   const number = (value) => new Intl.NumberFormat(app.locale ?? 'es-ES', { maximumFractionDigits: 3 }).format(value);
   const backButton = () => `<button type="button" class="btn btn-text" data-action="training-back">${t('Cancelar', 'Cancel')}</button>`;
   const controls = (label) => `<div class="form-actions">${backButton()}<button class="btn btn-primary" type="submit">${esc(label)}</button></div>`;
+  const catalog = () => [...EXERCISE_CATALOG, ...(app.state.customExercises ?? [])];
+  const builtinName = (exercise) => exercise.nameEn ? t(exercise.name, exercise.nameEn) : exercise.name;
+  app.refreshNutritionSnapshots = (state = app.state) => refreshNutritionSnapshots(state, foodCatalog);
+  app.refreshNutritionSnapshots();
+  app.gymInsights = (day = app.today) => gymInsights(app.state.sessions, day, app.shift);
+  app.nutritionInsights = (day = app.today) => nutritionInsights(app.state.meals, app.state.nutritionProfile, day, app.shift, foodCatalog);
   const forward = () => `<span class="lm-gn-chevron" aria-hidden="true">${icon('chevron-right', 19)}</span>`;
 
   function dayLabel(date) {
@@ -124,8 +132,8 @@ export function registerGymNutrition(app) {
   app.gymRecommendation = () => {
     const routine = scheduledRoutines().find((item) => item.date === app.today);
     if (!routine) return null;
-    for (const { name } of plannedExercises(routine)) {
-      const kg = lastWeight(name);
+    for (const { name, exerciseId } of plannedExercises(routine)) {
+      const kg = lastWeight(name, exerciseId);
       if (kg !== null) return { id: routine.id, title: routine.title, exercise: name, kg, time: routine.time };
     }
     return null;
@@ -171,32 +179,45 @@ export function registerGymNutrition(app) {
     </button>`;
   }
 
+  function gymStats() {
+    const insight = app.gymInsights();
+    return `<section class="card lm-gn-form-card"><h2>${t('Tu actividad en 7 días', 'Your activity in 7 days')}</h2>
+      <div class="lm-v03-stats"><div><strong>${insight.weeklySessions}</strong><span>${t('sesiones', 'sessions')}</span></div><div><strong>${number(insight.totalVolumeKg)}</strong><span>${t('kg de volumen', 'kg volume')}</span></div></div>
+      <p class="lm-gn-muted">${t('Volumen = peso × repeticiones de tus series registradas.', 'Volume = weight × repetitions from your recorded sets.')}</p>
+      <div class="lm-v03-spark">${insight.days.map(({ day, value }) => `<div><span style="--amount:${Math.min(value, 5) / 5}">${value}</span><small>${esc(day.slice(5))}</small></div>`).join('')}</div>
+    </section><section class="card lm-gn-form-card"><h2>${t('Récords de peso registrados', 'Recorded weight records')}</h2>${insight.records.length ? insight.records.map((record) => `<div class="lm-v03-record"><strong>${esc(record.name)}</strong><span>${number(record.kg)} kg</span><small>${record.previousKg === null ? t('Primera sesión · sin comparación', 'First session · no comparison') : `${t('Sesión previa: récord', 'Previous session: record')} ${number(record.previousKg)} kg · ${t('Última', 'Latest')} ${number(record.latestKg)} kg${record.improved ? ` · ${t('Nuevo récord', 'New record')}` : ''}`}</small></div>`).join('') : `<p class="lm-gn-muted">${t('Registra una sesión para ver tus datos.', 'Record a session to see your data.')}</p>`}</section>`;
+  }
+
+  function exerciseCatalog() {
+    return `${app.heading(t('Biblioteca de ejercicios', 'Exercise library'), t('Ilustraciones originales por patrón de movimiento.', 'Original movement pattern illustrations.'), `<button class="btn btn-secondary" type="button" ${app.nav('exercise-new')}>${icon('plus', 18)}${t('Registrar ejercicio', 'Register exercise')}</button>`)}
+      <div class="lm-v03-exercises">${catalog().map((exercise) => `<article class="card lm-v03-exercise">${exerciseVisual(exercise.pattern, builtinName(exercise), esc)}<h3>${esc(builtinName(exercise))}</h3><p>${esc(exercise.muscleEn ? t(exercise.muscle, exercise.muscleEn) : exercise.muscle)} · ${esc(exercise.pattern)}</p><button type="button" class="btn btn-text" ${app.nav('routine-new', { exerciseId: exercise.id })}>${t('Crear rutina', 'Create routine')}</button></article>`).join('')}</div>`;
+  }
+
+  function templates() {
+    return `${app.heading(t('Empieza con una plantilla', 'Start with a template'), t('Ábrela, cambia ejercicios y series, y guarda tu rutina.', 'Open it, change exercises and sets, and save your routine.'))}<div class="lm-v03-templates">${ROUTINE_TEMPLATES.map((template) => `<article class="card lm-gn-form-card"><span class="badge">${template.label}</span><h2>${esc(t(template.title, template.titleEn))}</h2><p class="lm-gn-muted">${template.exercises.map(({ exerciseId }) => esc(builtinName(catalog().find(({ id }) => id === exerciseId)))).join(' · ')}</p><button type="button" class="btn btn-secondary" ${app.nav('routine-new', { templateId: template.id })}>${t('Abrir en editor', 'Open in editor')}</button></article>`).join('')}</div>`;
+  }
+
   app.register('gym', ({ tab = 'routines' } = {}) => {
-    const history = tab === 'history';
     const next = app.nextRoutine();
     const create = `<button class="btn btn-secondary" type="button" ${app.nav('routine-new')}>${icon('plus', 18)}${t('Nueva rutina', 'New routine')}</button>`;
-    const tabs = `<div class="segment lm-gym-tabs" aria-label="${t('Vistas de Gym', 'Gym views')}">
-      <button type="button" data-action="gym-tab" data-tab="routines" class="${history ? '' : 'active'}" aria-pressed="${!history}">${t('Rutinas', 'Routines')}</button>
-      <button type="button" data-action="gym-tab" data-tab="history" class="${history ? 'active' : ''}" aria-pressed="${history}">${t('Historial', 'History')}</button>
-    </div>`;
-    const upcoming = next ? `<article class="card lm-module-feature lm-gym-feature">
-      <div class="lm-feature-icon">${icon('dumbbell', 25)}</div>
-      <p class="lm-module-kicker">${t('Próxima rutina', 'Next routine')}</p><h2>${esc(next.title)}</h2>
-      <p>${esc(next.detail)}</p>
-      <button type="button" class="btn btn-primary" ${app.nav('session-new', { id: next.id })}>${t('Iniciar sesión', 'Start session')}</button>
-    </article>` : '';
-    const routines = `${upcoming}${app.heading(t('Rutinas guardadas', 'Saved routines'), '', create)}
-      ${app.state.routines.length ? `<div class="list-card">${app.state.routines.map((routine) => routineRow(routine)).join('')}</div>` : app.empty('dumbbell', t('Aún no hay rutinas', 'No routines yet'), t('Agrega tus ejercicios para iniciar una sesión.', 'Add your exercises to start a session.'))}`;
-    const sessions = `${app.heading(t('Sesiones realizadas', 'Completed sessions'))}
-      ${app.state.sessions.length ? `<div class="list-card">${app.state.sessions.map(sessionRow).join('')}</div>` : app.empty('history', t('Aún no hay sesiones', 'No sessions yet'), t('Las sesiones finalizadas aparecerán aquí.', 'Completed sessions will appear here.'))}`;
-    return app.page({ title: t('Gym', 'Gym'), body: `<div class="lm-gn-stack">${tabs}${history ? sessions : routines}</div>` });
+    const tabs = `<div class="segment lm-gym-tabs lm-v03-tabs" aria-label="${t('Vistas de Gym', 'Gym views')}">${[['routines', t('Rutinas', 'Routines')], ['templates', t('Plantillas', 'Templates')], ['catalog', t('Ejercicios', 'Exercises')], ['stats', t('Estadísticas', 'Statistics')], ['history', t('Historial', 'History')]].map(([key, label]) => `<button type="button" data-action="gym-tab" data-tab="${key}" class="${tab === key ? 'active' : ''}" aria-pressed="${tab === key}">${label}</button>`).join('')}</div>`;
+    const upcoming = next ? `<article class="card lm-module-feature lm-gym-feature"><div class="lm-feature-icon">${icon('dumbbell', 25)}</div><p class="lm-module-kicker">${t('Próxima rutina', 'Next routine')}</p><h2>${esc(next.title)}</h2><p>${esc(next.detail)}</p><button type="button" class="btn btn-primary" ${app.nav('session-new', { id: next.id })}>${t('Iniciar sesión', 'Start session')}</button></article>` : '';
+    const routines = `${upcoming}${app.heading(t('Rutinas guardadas', 'Saved routines'), '', create)}${app.state.routines.length ? `<div class="list-card">${app.state.routines.map((routine) => routineRow(routine)).join('')}</div>` : app.empty('dumbbell', t('Aún no hay rutinas', 'No routines yet'), t('Crea una rutina o abre una plantilla para empezar.', 'Create a routine or open a template to start.'))}<button class="btn btn-secondary" type="button" data-action="gym-tab" data-tab="templates">${t('Explorar plantillas', 'Explore templates')}</button>`;
+    const sessions = `${app.heading(t('Sesiones realizadas', 'Completed sessions'))}${app.state.sessions.length ? `<div class="list-card">${[...app.state.sessions].sort((a, b) => b.date.localeCompare(a.date)).map(sessionRow).join('')}</div>` : app.empty('history', t('Aún no hay sesiones', 'No sessions yet'), t('Las sesiones finalizadas aparecerán aquí.', 'Completed sessions will appear here.'))}`;
+    const content = { routines, history: sessions, templates: tab === 'templates' ? templates() : '', catalog: tab === 'catalog' ? exerciseCatalog() : '', stats: tab === 'stats' ? gymStats() : '' };
+    return app.page({ title: t('Gym', 'Gym'), body: `<div class="lm-gn-stack">${tabs}${content[tab] ?? routines}</div>` });
   });
 
   app.action('gym-tab', ({ tab }) => app.go('gym', { tab }, { replace: true }));
 
-  function routineExerciseRow(index, count, { name = '', sets = 1 } = {}) {
+  function routineExerciseRow(index, count, { name = '', sets = 1, exerciseId = '' } = {}) {
+    const matched = catalog().find(({ id }) => id === exerciseId) || findExercise(name, app.state.customExercises);
+    const options = catalog().map((ex) => `<option value="${esc(ex.id)}" ${matched?.id === ex.id ? 'selected' : ''}>${esc(builtinName(ex))}</option>`).join('');
     return `<div class="lm-gym-plan-row" data-repeat-row>
+      <div class="lm-v03-plan-visual" data-plan-visual>${exerciseVisual(matched?.pattern, name || t('Ejercicio', 'Exercise'), esc)}</div>
       <div class="lm-gym-plan-fields">
+        <label class="field"><span>${t('Biblioteca', 'Library')}</span><select name="exerciseChoice" data-exercise-choice><option value="">${t('Nombre personalizado', 'Custom name')}</option>${options}</select></label>
+        <input type="hidden" name="exerciseId" value="${esc(matched?.id ?? '')}">
         <label class="field"><span data-exercise-label>${t('Ejercicio', 'Exercise')} ${index}</span><input name="exercise" maxlength="80" required placeholder="${t('Ej. Sentadilla', 'E.g. Squat')}" value="${esc(name)}"></label>
         <label class="field"><span>${t('Series', 'Sets')}</span><input name="setCount" type="number" inputmode="numeric" min="1" max="12" step="1" value="${sets}" required></label>
       </div>
@@ -212,14 +233,16 @@ export function registerGymNutrition(app) {
     return `<button type="button" class="btn btn-secondary lm-gn-add" data-action="${action}">${icon('plus', 18)}${esc(label)}</button>`;
   }
 
-  function routineForm({ id, duplicate = false } = {}) {
-    const source = app.state.routines.find((item) => item.id === id);
+  function routineForm({ id, duplicate = false, templateId, exerciseId } = {}) {
+    const template = ROUTINE_TEMPLATES.find((item) => item.id === templateId);
+    const selected = catalog().find((item) => item.id === exerciseId);
+    const source = app.state.routines.find((item) => item.id === id) || (template ? { title: t(template.title, template.titleEn), exercises: template.exercises.map((ex) => ({ ...ex, name: builtinName(catalog().find(({ id }) => id === ex.exerciseId)) })) } : selected ? { title: '', exercises: [{ name: builtinName(selected), exerciseId: selected.id, sets: 3 }] } : null);
     if (id && !source) return app.page({ title: t('Rutina', 'Routine'), back: true, body: app.empty('dumbbell', t('Rutina no encontrada', 'Routine not found'), t('Vuelve a Gym para ver las rutinas guardadas.', 'Return to Gym to see saved routines.')) });
     const exercises = source ? plannedExercises(source) : [{}];
     const existingTitle = source?.title ?? '';
     const title = duplicate ? `${existingTitle.slice(0, 62)} ${t('(copia)', '(copy)')}` : existingTitle;
-    return app.page({ title: duplicate ? t('Duplicar rutina', 'Duplicate routine') : source ? t('Editar rutina', 'Edit routine') : t('Nueva rutina', 'New routine'), back: true,
-      body: `<form data-form="routine-save" data-id="${esc(duplicate ? '' : id)}" class="lm-gn-stack">
+    return app.page({ title: duplicate ? t('Duplicar rutina', 'Duplicate routine') : template ? t('Personalizar plantilla', 'Customize template') : id ? t('Editar rutina', 'Edit routine') : t('Nueva rutina', 'New routine'), back: true,
+      body: `<form data-form="routine-save" data-id="${esc(duplicate ? '' : id ?? '')}" class="lm-gn-stack">
         <div class="card lm-gn-form-card">
           <label class="field"><span>${t('Nombre de la rutina', 'Routine name')}</span><input name="title" required maxlength="70" placeholder="${t('Ej. Fuerza de piernas', 'E.g. Leg strength')}" value="${esc(title)}"></label>
         </div>
@@ -263,7 +286,7 @@ export function registerGymNutrition(app) {
     const next = list.children.length + 1;
     list.insertAdjacentHTML('beforeend', routineExerciseRow(next, next));
     refreshExerciseOrder(list);
-    list.lastElementChild.querySelector('input').focus();
+    list.lastElementChild.querySelector('[name="exercise"]').focus();
   });
 
   app.action('remove-exercise', (_, button) => {
@@ -293,7 +316,8 @@ export function registerGymNutrition(app) {
     for (const row of form.querySelectorAll('[data-repeat-row]')) {
       const name = requireText(row.querySelector('[name="exercise"]'), t('Escribe el nombre del ejercicio.', 'Enter the exercise name.'));
       if (!name) return;
-      exercises.push({ name, sets: row.querySelector('[name="setCount"]').valueAsNumber });
+      const matched = findExercise(name, app.state.customExercises);
+      exercises.push({ name, sets: row.querySelector('[name="setCount"]').valueAsNumber, ...(matched ? { exerciseId: matched.id } : {}) });
     }
     const date = form.elements.date.value;
     const time = date && (form.elements.time.value || '17:30');
@@ -305,14 +329,22 @@ export function registerGymNutrition(app) {
     app.save(t('Rutina guardada', 'Routine saved'));
   });
 
-  function lastWeight(name) {
-    const key = exerciseKey(name);
-    for (const session of app.state.sessions) {
-      const exercise = session.exercises.find((item) => exerciseKey(item.name) === key);
-      if (exercise?.sets.length) return exercise.sets.at(-1).kg;
-    }
-    return null;
+  function lastWeight(name, exerciseId) {
+    return previousWeight(app.state.sessions, name, exerciseId);
   }
+
+  app.register('exercise-new', () => app.page({ title: t('Registrar ejercicio', 'Register exercise'), back: true, body: `<form data-form="exercise-save" class="lm-gn-stack"><section class="card lm-gn-form-card"><label class="field"><span>${t('Nombre', 'Name')}</span><input name="name" required maxlength="80"></label><label class="field"><span>${t('Grupo muscular', 'Muscle group')}</span><input name="muscle" required maxlength="50"></label><label class="field"><span>${t('Patrón de movimiento', 'Movement pattern')}</span><select name="pattern">${EXERCISE_PATTERNS.map((pattern) => `<option value="${pattern}">${pattern}</option>`).join('')}</select></label></section>${controls(t('Guardar ejercicio', 'Save exercise'))}</form>` }));
+  app.form('exercise-save', (data, form) => {
+    const name = requireText(form.elements.name, t('Escribe el nombre del ejercicio.', 'Enter the exercise name.'));
+    const muscle = requireText(form.elements.muscle, t('Escribe el grupo muscular.', 'Enter the muscle group.'));
+    if (!name || !muscle) return;
+    app.state.customExercises ??= [];
+    if (findExercise(name, app.state.customExercises)) { app.toast(t('Ya existe un ejercicio con ese nombre', 'An exercise with this name already exists')); return; }
+    const pattern = EXERCISE_PATTERNS.includes(data.get('pattern')) ? data.get('pattern') : 'press';
+    app.state.customExercises.push({ id: app.id(), name, muscle, pattern });
+    app.back();
+    app.save(t('Ejercicio guardado', 'Exercise saved'));
+  });
 
   function setRow(index) {
     return `<div class="lm-gym-set" data-set-row>
@@ -323,9 +355,9 @@ export function registerGymNutrition(app) {
     </div>`;
   }
 
-  function exerciseSection({ name, sets }) {
-    const kg = lastWeight(name);
-    return `<section class="card lm-gn-form-card lm-gym-exercise" data-exercise="${esc(name)}">
+  function exerciseSection({ name, sets, exerciseId }) {
+    const kg = lastWeight(name, exerciseId);
+    return `<section class="card lm-gn-form-card lm-gym-exercise" data-exercise="${esc(name)}" data-exercise-id="${esc(exerciseId ?? '')}">
       <div><h2>${esc(name)}</h2><p class="lm-gn-muted">${kg === null ? t('Primer registro', 'First entry') : `${t('Último peso', 'Last weight')} · ${number(kg)} kg`}</p></div>
       <div class="lm-gn-repeat" data-sets>${Array.from({ length: sets }, (_, index) => setRow(index + 1)).join('')}</div>${addButton('add-set', t('Agregar serie', 'Add set'))}
     </section>`;
@@ -377,7 +409,7 @@ export function registerGymNutrition(app) {
         if (!requireText(kg, t('Ingresa el peso en kg.', 'Enter the weight in kg.')) || !requireText(reps, t('Ingresa las repeticiones.', 'Enter the repetitions.'))) return;
         sets.push({ kg: kg.valueAsNumber, reps: reps.valueAsNumber });
       }
-      if (sets.length) exercises.push({ name: section.dataset.exercise, sets });
+      if (sets.length) exercises.push({ name: section.dataset.exercise, sets, ...(section.dataset.exerciseId ? { exerciseId: section.dataset.exerciseId } : {}) });
     }
     if (!exercises.length) {
       app.toast(t('Registra al menos una serie para finalizar', 'Record at least one set to finish'));
@@ -402,15 +434,16 @@ export function registerGymNutrition(app) {
 
   function mealCard(meal) {
     const food = meal.foods.map((item) => `${esc(item.name)} <span>· ${esc(item.portion)}</span>`);
-    const macros = nutrients.filter(({ id }) => meal.nutrients[id] !== undefined)
-      .map(({ id, label, en, unit }) => `${number(meal.nutrients[id])} ${unit}${id === 'calories' ? '' : ` ${t(label, en).toLocaleLowerCase(app.locale ?? 'es')}`}`);
+    const calculated = mealNutrition(meal, foodCatalog);
+    const macros = nutrients.filter(({ id }) => calculated.nutrients[id] !== undefined)
+      .map(({ id, label, en, unit }) => `${number(calculated.nutrients[id])} ${unit}${id === 'calories' ? '' : ` ${t(label, en).toLocaleLowerCase(app.locale ?? 'es')}`}`);
     return `<button type="button" class="card lm-meal-card" ${app.nav('meal-edit', { id: meal.id, day: meal.date })}>
       <span class="lm-meal-card-top"><span class="leading lm-meal-tint">${icon('utensils', 21)}</span>
         <span class="row-copy"><span class="row-title">${esc(meal.title)}</span><span class="row-meta">${esc(meal.time)}</span></span>
         ${meal.consumed ? `<span class="badge lm-meal-done">${icon('check', 15)}${t('Consumida', 'Consumed')}</span>` : `<span class="badge lm-meal-planned">${t('Planificada', 'Planned')}</span>`}${forward()}
       </span>
       <span class="lm-meal-foods">${food.map((line) => `<span>${line}</span>`).join('')}</span>
-      ${macros.length ? `<span class="lm-meal-macros">${macros.join(' · ')}</span>` : ''}
+      ${macros.length ? `<span class="lm-meal-macros">${macros.join(' · ')}</span>` : ''}<span class="lm-gn-muted">${calculated.estimated ? `${t('Estimado', 'Estimated')} · ${calculated.known}/${calculated.total} ${t('alimentos calculados', 'foods calculated')}${calculated.complete ? '' : ` · ${t('Datos parciales', 'Partial data')}`}` : t('Valores manuales', 'Manual values')}</span>
     </button>`;
   }
 
@@ -426,22 +459,19 @@ export function registerGymNutrition(app) {
     </div>`;
   }
 
-  function diaryNutrition(consumed) {
+  function diaryNutrition(consumed, day) {
     const totals = {};
-    for (const meal of consumed) {
-      for (const { id } of nutrients) {
-        const amount = meal.nutrients[id];
-        if (Number.isFinite(amount)) totals[id] = (totals[id] ?? 0) + amount;
-      }
+    const entries = consumed.map((meal) => mealNutrition(meal, foodCatalog));
+    for (const entry of entries) for (const { id } of nutrients) {
+      const amount = entry.nutrients[id];
+      if (Number.isFinite(amount)) totals[id] = (totals[id] ?? 0) + amount;
     }
+    const insight = app.nutritionInsights(day);
+    const partial = entries.length > 0 && !entries.every((item) => item.complete);
     return `<section class="card lm-nutrition-summary" aria-label="${t('Consumo registrado', 'Recorded consumption')}">
-      <div class="lm-nutrition-summary-head">
-        <span class="leading lm-meal-tint">${icon('utensils', 20)}</span>
-        <div><h2>${t('Consumo registrado', 'Recorded consumption')}</h2><p>${t('Totales de los datos ingresados', 'Totals from your entries')}</p></div>
-      </div>
-      <dl>${nutrients.map(({ id, label, en, unit }) => `<div><dt>${t(label, en)}</dt><dd>${totals[id] === undefined
-        ? `<span aria-label="${t('Sin datos', 'No data')}">—</span>`
-        : `<strong>${number(totals[id])}</strong> <span>${unit}</span>`}</dd></div>`).join('')}</dl>
+      <div class="lm-nutrition-summary-head"><span class="leading lm-meal-tint">${icon('utensils', 20)}</span><div><h2>${t('Consumo registrado', 'Recorded consumption')}</h2><p>${partial ? t('Datos parciales: faltan alimentos o calorías.', 'Partial data: some foods or calories are missing.') : t('Totales de los datos ingresados', 'Totals from your entries')}</p></div></div>
+      <dl>${nutrients.map(({ id, label, en, unit }) => `<div><dt>${t(label, en)}</dt><dd>${totals[id] === undefined ? `<span aria-label="${t('Sin datos', 'No data')}">—</span>` : `<strong>${number(totals[id])}</strong> <span>${unit}${partial ? '*' : ''}</span>`}</dd></div>`).join('')}</dl>
+      <div class="lm-v03-target"><strong>${t('Objetivo diario', 'Daily target')}: ${insight.targetCalories === null ? '—' : `${number(insight.targetCalories)} kcal`}</strong><span>${insight.consumedCalories === null ? t('Sin calorías registradas', 'No recorded calories') : `${number(insight.consumedCalories)} / ${insight.targetCalories === null ? '—' : number(insight.targetCalories)} kcal ${partial ? `· ${t('parcial', 'partial')}` : ''}`}</span>${insight.targetCalories && insight.consumedCalories !== null ? `<progress max="${insight.targetCalories}" value="${Math.min(insight.targetCalories, insight.consumedCalories)}" aria-label="${t('Calorías registradas frente al objetivo', 'Recorded calories versus target')}"></progress>` : ''}<button type="button" class="btn btn-text" ${app.nav('nutrition-profile')}>${t('Ajustar objetivo', 'Adjust target')}</button></div>
     </section>`;
   }
 
@@ -457,7 +487,7 @@ export function registerGymNutrition(app) {
     const consumed = entries.filter(({ consumed }) => consumed);
     const planned = entries.filter(({ consumed }) => !consumed);
     return `${diaryDate(day)}
-      ${diaryNutrition(consumed)}
+      ${diaryNutrition(consumed, day)}
       <button class="btn btn-primary lm-nutrition-create" type="button" ${app.nav('meal-quick', { day })}>${icon('plus', 18)}${t('Añadir comida', 'Add meal')}</button>
       ${diaryMeals(t('Planificadas', 'Planned'), planned, t('Sin comidas planificadas.', 'No planned meals.'))}
       ${diaryMeals(t('Consumidas', 'Consumed'), consumed, t('Sin comidas registradas.', 'No recorded meals.'))}`;
@@ -470,7 +500,7 @@ export function registerGymNutrition(app) {
       ${app.state.mealTemplates.length ? app.state.mealTemplates.map((recipe) => `
         <article class="card lm-recipe-card">
           <div class="lm-recipe-content"><span class="leading lm-meal-tint">${icon('utensils', 20)}</span>
-            <div><h3>${esc(recipe.title)}</h3><p>${recipe.foods.map(({ name, portion }) => esc(`${name} · ${portion}`)).join(' / ')}</p></div>
+            <div><h3>${esc(recipe.title)}</h3><p>${recipe.foods.map(({ name, portion }) => esc(`${name} · ${portion}`)).join(' / ')}</p>${recipeNutritionSummary(recipe)}</div>
           </div>
           <div class="lm-recipe-actions">
             <button type="button" class="btn btn-text" ${app.nav('recipe-edit', { id: recipe.id })}>${t('Editar', 'Edit')}<span class="lm-nutrition-sr"> ${esc(recipe.title)}</span></button>
@@ -480,11 +510,17 @@ export function registerGymNutrition(app) {
     </section>`;
   }
 
+  function recipeNutritionSummary(recipe) {
+    const calculated = mealNutrition(recipe, foodCatalog);
+    const macros = nutrients.filter(({ id }) => calculated.nutrients[id] !== undefined).map(({ id, label, en, unit }) => `${number(calculated.nutrients[id])} ${unit} ${t(label, en).toLocaleLowerCase(app.locale ?? 'es')}`);
+    return `<p class="lm-gn-muted">${calculated.estimated ? `${t('Estimado', 'Estimated')} · ${calculated.known}/${calculated.total} ${t('alimentos', 'foods')}${calculated.complete ? '' : ` · ${t('parcial', 'partial')}`}` : t('Valores manuales', 'Manual values')}${macros.length ? `<br>${macros.join(' · ')}` : ''}</p>`;
+  }
+
   app.register('nutrition', ({ day = app.today, view = 'diary' } = {}) => {
     const showRecipes = view === 'recipes';
     const tabs = `<div class="segment lm-nutrition-tabs" role="group" aria-label="${t('Vistas de Nutrición', 'Nutrition views')}">
       <button type="button" data-action="nutrition-tab" data-day="${esc(day)}" data-view="diary" aria-pressed="${!showRecipes}">${t('Diario', 'Diary')}</button>
-      <button type="button" data-action="nutrition-tab" data-day="${esc(day)}" data-view="recipes" aria-pressed="${showRecipes}">${t('Recetas', 'Recipes')}</button>
+      <button type="button" data-action="nutrition-tab" data-day="${esc(day)}" data-view="recipes" aria-pressed="${showRecipes}">${t('Recetas', 'Recipes')}</button><button type="button" ${app.nav('nutrition-profile')}>${t('Objetivo', 'Target')}</button>
     </div>`;
     return app.page({ title: t('Nutrición', 'Nutrition'), body: `<div class="lm-gn-stack">${tabs}${showRecipes ? recipes(day) : diary(day)}</div>` });
   });
@@ -494,15 +530,120 @@ export function registerGymNutrition(app) {
   app.form('meal-date', (data) => app.go('nutrition', { day: data.get('day') }, { replace: true }));
 
   function foodRow(food, index, only = false) {
-    return `<div class="lm-gn-edit-row lm-meal-food-row" data-repeat-row>
+    return `<div class="lm-gn-edit-row lm-meal-food-row lm-v03-food-row" data-repeat-row>
+      <label class="field lm-v03-food-catalog"><span>${t('Alimento de referencia', 'Reference food')}</span><select name="foodId" data-food-choice><option value="">${t('Manual / sin referencia', 'Manual / no reference')}</option>${foodCatalog.map((item) => `<option value="${esc(item.id)}" ${food.foodId === item.id ? 'selected' : ''}>${esc(t(item.name, item.nameEn || item.name))}</option>`).join('')}</select></label>
+      <label class="field"><span>${t('Gramos para estimar', 'Grams to estimate')}</span><input name="grams" type="number" min="0.1" step="any" inputmode="decimal" value="${esc(food.grams ?? '')}" data-food-grams placeholder="150"></label>
       <label class="field"><span>${t('Alimento', 'Food')}</span><input name="food" required maxlength="80" placeholder="${t('Ej. Pollo a la plancha', 'E.g. Grilled chicken')}" value="${esc(food.name)}"></label>
       <label class="field"><span>${t('Porción', 'Portion')}</span><input name="portion" required maxlength="36" placeholder="${t('Ej. 150 g', 'E.g. 150 g')}" value="${esc(food.portion)}"></label>
       <button type="button" class="icon-btn lm-gn-remove" data-action="remove-food" aria-label="${t('Quitar alimento', 'Remove food')} ${index}"${only ? ' hidden' : ''}>${icon('trash', 18)}</button>
     </div>`;
   }
 
+  function estimateSummary(foods) {
+    const estimate = estimateFoods(foods, foodCatalog);
+    const references = [...new Set(foods.map(({ foodId }) => foodId))].map((id) => foodCatalog.find((item) => item.id === id)).filter(Boolean);
+    return `<strong>${t('Estimación por alimentos', 'Food estimate')}</strong><p>${estimate.known}/${estimate.total} ${t('alimentos con referencia y gramos', 'foods with reference and grams')} · ${estimate.complete ? t('Cobertura completa', 'Complete coverage') : t('Cobertura parcial; lo desconocido no está incluido.', 'Partial coverage; unknown foods are not included.')}</p><p>${estimate.known ? nutrients.map(({ id, unit, label, en }) => `${number(estimate.nutrients[id])} ${unit} ${t(label, en).toLocaleLowerCase(app.locale ?? 'es')}`).join(' · ') : t('Selecciona alimentos de referencia e ingresa sus gramos.', 'Select reference foods and enter grams.')}</p>${references.length ? `<p class="lm-v03-sources">USDA FoodData Central: ${references.map((item) => `<a href="${esc(item.sourceUrl)}" target="_blank" rel="noopener noreferrer">${esc(t(item.name, item.nameEn || item.name))}</a>`).join(' · ')}</p>` : ''}`;
+  }
+
+  function refreshFoodEstimate(form) {
+    if (!form) return;
+    const target = form.querySelector('[data-food-estimate]');
+    if (!target) return;
+    const foods = [...form.querySelectorAll('.lm-meal-food-row')].map((row) => ({ foodId: row.querySelector('[name="foodId"]').value, grams: row.querySelector('[name="grams"]').value }));
+    target.innerHTML = estimateSummary(foods);
+  }
+
+  if (typeof document !== 'undefined') {
+    document.addEventListener('change', (event) => {
+      const field = event.target;
+      if (field.matches?.('[data-exercise-choice]')) {
+        const row = field.closest('[data-repeat-row]');
+        const selected = catalog().find(({ id }) => id === field.value);
+        row.querySelector('[name="exerciseId"]').value = selected?.id ?? '';
+        if (selected) row.querySelector('[name="exercise"]').value = builtinName(selected);
+        row.querySelector('[data-plan-visual]').innerHTML = exerciseVisual(selected?.pattern, selected ? builtinName(selected) : t('Ejercicio personalizado', 'Custom exercise'), esc);
+      }
+      if (field.matches?.('[data-food-choice]')) {
+        const row = field.closest('[data-repeat-row]');
+        const selected = foodCatalog.find(({ id }) => id === field.value);
+        if (selected) {
+          row.querySelector('[name="food"]').value = t(selected.name, selected.nameEn || selected.name);
+          const grams = row.querySelector('[name="grams"]');
+          if (!grams.value) grams.value = 100;
+          row.querySelector('[name="portion"]').value = `${grams.value} g`;
+        }
+        refreshFoodEstimate(field.closest('form'));
+      }
+    });
+    document.addEventListener('input', (event) => {
+      const field = event.target;
+      if (field.matches?.('[data-food-grams]')) {
+        const row = field.closest('[data-repeat-row]');
+        if (row.querySelector('[name="foodId"]').value && field.value) row.querySelector('[name="portion"]').value = `${field.value} g`;
+        refreshFoodEstimate(field.closest('form'));
+      }
+      if (field.matches?.('[name="exercise"]')) {
+        const row = field.closest('[data-repeat-row]');
+        const matched = findExercise(field.value, app.state.customExercises);
+        row.querySelector('[name="exerciseId"]').value = matched?.id ?? '';
+        row.querySelector('[name="exerciseChoice"]').value = matched?.id ?? '';
+        row.querySelector('[data-plan-visual]').innerHTML = exerciseVisual(matched?.pattern, field.value, esc);
+      }
+    });
+  }
+
+  function targetMessage(result) {
+    if (result.valid) return `${result.estimated ? t('Objetivo estimado ajustable', 'Adjustable estimated target') : t('Objetivo manual', 'Manual target')}: ${number(result.calories)} kcal`;
+    return {
+      'manual-required': t('El estimador es solo para adultos de 18 a 100 años, fuera de embarazo y lactancia. Usa un objetivo manual acordado con un profesional.', 'The estimator is for adults aged 18 to 100, outside pregnancy and breastfeeding. Use a manual target agreed with a professional.'),
+      'review-manual': t('El resultado es demasiado bajo para este estimador. Revisa los datos y define un objetivo manual con orientación profesional.', 'The result is too low for this estimator. Review the inputs and set a manual target with professional guidance.'),
+      profile: t('Revisa edad, peso, altura, sexo, actividad y déficit (0–20 %).', 'Review age, weight, height, sex, activity and deficit (0–20%).'),
+      manual: t('Escribe un objetivo manual positivo si deseas comparar tu consumo.', 'Enter a positive manual target to compare your consumption.'),
+    }[result.reason];
+  }
+
+  app.register('nutrition-profile', () => {
+    const profile = app.state.nutritionProfile ?? { mode: 'manual' };
+    const result = calculateNutritionTarget(profile);
+    const field = (name, label, { min = 0, max = '', placeholder = '', step = 'any' } = {}) => `<label class="field"><span>${label}</span><input type="number" inputmode="decimal" name="${name}" min="${min}" ${max ? `max="${max}"` : ''} step="${step}" placeholder="${placeholder}" value="${esc(profile[name] ?? '')}"></label>`;
+    return app.page({ title: t('Objetivo de nutrición', 'Nutrition target'), back: true, body: `<form data-form="nutrition-profile-save" class="lm-gn-stack">
+      <section class="card lm-gn-form-card"><h2>${t('Un objetivo que puedes ajustar', 'A target you can adjust')}</h2><p class="lm-gn-muted">${t('Estimación orientativa, no diagnóstica. Tu consumo se compara solo con el objetivo que guardes.', 'An indicative estimate, not a diagnosis. Your consumption is compared only with the target you save.')}</p><label class="field"><span>${t('Método', 'Method')}</span><select name="mode"><option value="manual" ${profile.mode !== 'estimate' ? 'selected' : ''}>${t('Objetivo manual', 'Manual target')}</option><option value="estimate" ${profile.mode === 'estimate' ? 'selected' : ''}>${t('Estimar con mis datos', 'Estimate from my details')}</option></select></label>${field('manualCalories', t('Objetivo manual (kcal/día)', 'Manual target (kcal/day)'), { min: 0.1 })}<p class="lm-gn-muted">${t('Puedes personalizar tu objetivo. Los valores inferiores a 1000 kcal requieren revisión y no se guardan como meta válida.', 'You can customize your target. Values below 1000 kcal require review and are not saved as a valid target.')}</p></section>
+      <section class="card lm-gn-form-card"><h2>${t('Datos para la estimación', 'Details for the estimate')}</h2><div class="lm-gn-two">${field('age', t('Edad (años)', 'Age (years)'), { max: 100, step: 1 })}${field('weightKg', t('Peso (kg)', 'Weight (kg)'), { min: 0.1 })}${field('heightCm', t('Altura (cm)', 'Height (cm)'), { min: 0.1 })}<label class="field"><span>${t('Sexo para la fórmula', 'Sex for the formula')}</span><select name="sex"><option value="">${t('Seleccionar', 'Select')}</option><option value="male" ${profile.sex === 'male' ? 'selected' : ''}>${t('Masculino', 'Male')}</option><option value="female" ${profile.sex === 'female' ? 'selected' : ''}>${t('Femenino', 'Female')}</option></select></label><label class="field"><span>${t('Factor de actividad', 'Activity factor')}</span><select name="activity">${ACTIVITY_FACTORS.map((activity, i) => `<option value="${activity}" ${Number(profile.activity ?? 1.4) === activity ? 'selected' : ''}>${activity} · ${[t('Baja', 'Low'), t('Moderada', 'Moderate'), t('Alta', 'High'), t('Muy alta', 'Very high')][i]}</option>`).join('')}</select></label>${field('deficitPercent', t('Déficit ajustable (%)', 'Adjustable deficit (%)'), { max: 20, placeholder: '0' })}</div><label class="lm-v03-checkbox"><input type="checkbox" name="pregnant" ${profile.pregnant ? 'checked' : ''}><span>${t('Embarazo', 'Pregnant')}</span></label><label class="lm-v03-checkbox"><input type="checkbox" name="breastfeeding" ${profile.breastfeeding ? 'checked' : ''}><span>${t('Lactancia', 'Breastfeeding')}</span></label><p class="lm-gn-muted">${t('Estimador solo para adultos de 18–100 años; durante embarazo o lactancia, usa el modo manual.', 'Estimator for adults aged 18–100 only; during pregnancy or breastfeeding, use manual mode.')}</p></section>
+      <section class="card lm-gn-form-card"><p class="lm-v03-profile-result" data-profile-result role="status">${esc(targetMessage(result))}</p><button type="button" class="btn btn-secondary" data-action="nutrition-target-preview">${t('Calcular vista previa', 'Calculate preview')}</button><p class="lm-gn-muted">${t('Mifflin–St Jeor: 10 × kg + 6,25 × cm − 5 × edad + 5 (masculino) o −161 (femenino); luego actividad y déficit.', 'Mifflin–St Jeor: 10 × kg + 6.25 × cm − 5 × age + 5 (male) or −161 (female); then activity and deficit.')}</p><p class="lm-v03-sources"><a href="${NUTRITION_REFERENCES.mifflin}" target="_blank" rel="noopener noreferrer">Mifflin–St Jeor</a> · <a href="${NUTRITION_REFERENCES.planner}" target="_blank" rel="noopener noreferrer">NIDDK Body Weight Planner</a></p></section>${controls(t('Guardar objetivo', 'Save target'))}</form>` });
+  });
+
+  function profileValues(data) {
+    const profile = { mode: data.get('mode') === 'estimate' ? 'estimate' : 'manual', sex: data.get('sex'), pregnant: data.has('pregnant'), breastfeeding: data.has('breastfeeding') };
+    for (const key of ['age', 'weightKg', 'heightCm', 'activity', 'deficitPercent', 'manualCalories']) {
+      const value = data.get(key);
+      if (value !== null && value !== '') profile[key] = Number(value);
+    }
+    if (profile.deficitPercent === undefined) profile.deficitPercent = 0;
+    return profile;
+  }
+  app.action('nutrition-target-preview', (_, button) => {
+    const form = button.closest('form');
+    form.querySelector('[data-profile-result]').textContent = targetMessage(calculateNutritionTarget(profileValues(new FormData(form))));
+  });
+  app.form('nutrition-profile-save', (data, form) => {
+    const profile = profileValues(data);
+    const result = calculateNutritionTarget(profile);
+    if (!result.valid) {
+      const message = targetMessage(result);
+      const target = form.querySelector('[data-profile-result]');
+      if (target) target.textContent = message;
+      app.toast(message);
+      return;
+    }
+    app.state.nutritionProfile = profile;
+    app.back();
+    app.save(t('Objetivo guardado', 'Target saved'));
+  });
+
   function mealForm(meal, { recipe = false, day = '', fromRecipes = false } = {}) {
-    const hasNutrients = Object.keys(meal.nutrients).length !== 0;
+    const manualValues = meal.nutrientMode === 'estimate' ? meal.manualNutrients ?? {} : meal.nutrients ?? {};
+    const hasNutrients = Object.keys(manualValues).length !== 0;
+    const nutrientMode = meal.nutrientMode || (hasNutrients ? 'manual' : 'estimate');
     const submit = recipe ? t('Guardar receta', 'Save recipe') : meal.consumed ? t('Guardar cambios', 'Save changes') : t('Registrar consumo', 'Record consumption');
     const titleLabel = recipe ? t('Nombre de la receta', 'Recipe name') : t('Nombre de la comida', 'Meal name');
     const titleHint = recipe ? t('Ej. Tazón de yogur y avena', 'E.g. Yogurt and oat bowl') : t('Ej. Almuerzo', 'E.g. Lunch');
@@ -516,11 +657,12 @@ export function registerGymNutrition(app) {
       <section class="card lm-gn-form-card" aria-label="${t('Alimentos y porciones', 'Foods and portions')}">
         <h2>${t('Alimentos y porciones', 'Foods and portions')}</h2><div class="lm-gn-repeat" data-repeat>${meal.foods.map((item, index) => foodRow(item, index + 1, meal.foods.length === 1)).join('')}</div>${addButton('add-food', t('Agregar alimento', 'Add food'))}
       </section>
+      <section class="card lm-gn-form-card"><label class="field"><span>${t('Fuente de calorías y macros', 'Calories and macros source')}</span><select name="nutrientMode" data-nutrient-mode><option value="estimate" ${nutrientMode === 'estimate' ? 'selected' : ''}>${t('Estimar por alimentos y gramos', 'Estimate from foods and grams')}</option><option value="manual" ${nutrientMode === 'manual' ? 'selected' : ''}>${t('Usar valores manuales', 'Use manual values')}</option></select></label><div class="lm-v03-estimate" data-food-estimate aria-live="polite">${estimateSummary(meal.foods)}</div><p class="lm-gn-muted">${t('Los valores son aproximados y dependen del alimento y su preparación. Elige una referencia equivalente.', 'Values are approximate and depend on the food and its preparation. Choose a matching reference.')}</p></section>
       <details class="card lm-gn-form-card lm-meal-nutrients"${hasNutrients ? ' open' : ''}>
         <summary><span><strong>${t('Calorías y macros', 'Calories and macros')}</strong><small>${t('Opcional', 'Optional')}</small></span>${icon('chevron-right', 18)}</summary>
         <div class="form-grid lm-gn-two">${nutrients.map(({ id, label, en, unit }) => `<label class="field"><span>${t(label, en)} (${unit})</span>
-          <input type="number" inputmode="decimal" min="0" step="any" name="${id}" value="${esc(meal.nutrients[id] ?? '')}" placeholder="—"></label>`).join('')}</div>
-        <p class="lm-nutrition-manual">${t('Si cambias las porciones, ajusta los valores que anotaste.', 'If you change portions, adjust the values you entered.')}</p>
+          <input type="number" inputmode="decimal" min="0" step="any" name="${id}" value="${esc(manualValues[id] ?? '')}" placeholder="—"></label>`).join('')}</div>
+        <p class="lm-nutrition-manual">${t('Estos valores solo se usan al elegir valores manuales. Cambiar alimentos no los modifica.', 'These values are used only when manual values are selected. Changing foods does not change them.')}</p>
       </details>
       ${recipe ? '' : `<label class="card lm-nutrition-save-recipe"><input type="checkbox" name="saveRecipe" value="yes"><span>${t('Guardar también como receta', 'Also save as a recipe')}</span></label>`}
       ${controls(submit)}
@@ -538,7 +680,7 @@ export function registerGymNutrition(app) {
 
   app.register('meal-quick', ({ day, templateId } = {}) => {
     const template = app.state.mealTemplates.find((item) => item.id === templateId);
-    const food = template ? { title: template.title, foods: template.foods, nutrients: template.nutrients } : emptyMeal();
+    const food = template ? { title: template.title, foods: template.foods.map((item) => ({ ...item })), nutrients: { ...template.nutrients }, nutrientMode: template.nutrientMode, manualNutrients: template.manualNutrients ? { ...template.manualNutrients } : undefined } : emptyMeal();
     const meal = { ...food, date: day ?? app.today, time: app.now?.slice(11, 16) || '13:00' };
     return app.page({ title: t('Añadir comida', 'Add meal'), eyebrow: template ? t('Desde una receta', 'From a recipe') : '', back: true,
       body: mealForm(meal, { day, fromRecipes: Boolean(template) }) });
@@ -554,10 +696,12 @@ export function registerGymNutrition(app) {
     const list = button.parentElement.querySelector('[data-repeat]');
     list.insertAdjacentHTML('beforeend', foodRow({ name: '', portion: '' }, list.children.length + 1));
     list.firstElementChild.querySelector('button').hidden = false;
-    list.lastElementChild.querySelector('[name="food"]').focus();
+    list.lastElementChild.querySelector('[name="foodId"]').focus();
+    refreshFoodEstimate(button.closest('form'));
   });
 
   app.action('remove-food', (_, button) => {
+    const form = button.closest('form');
     const row = button.closest('[data-repeat-row]');
     const list = row.parentElement;
     row.remove();
@@ -567,6 +711,7 @@ export function registerGymNutrition(app) {
       removeButton.hidden = list.children.length === 1;
     });
     list.parentElement.querySelector('[data-action="add-food"]').focus();
+    refreshFoodEstimate(form);
   });
 
   function foodValues(data, form) {
@@ -578,7 +723,17 @@ export function registerGymNutrition(app) {
       if (!name) return;
       const portion = requireText(row.querySelector('[name="portion"]'), t('Escribe la porción.', 'Enter the portion.'));
       if (!portion) return;
-      foods.push({ name, portion });
+      const selectedId = row.querySelector('[name="foodId"]')?.value;
+      const grams = Number(row.querySelector('[name="grams"]')?.value);
+      const reference = foodCatalog.find(({ id }) => id === selectedId);
+      if (reference && (!Number.isFinite(grams) || grams <= 0)) {
+        const field = row.querySelector('[name="grams"]');
+        field?.setCustomValidity(t('Ingresa una cantidad de gramos positiva.', 'Enter a positive gram amount.')); field?.reportValidity(); field?.addEventListener('input', () => field.setCustomValidity(''), { once: true }); return;
+      }
+      const food = { name, portion, ...(reference ? { foodId: reference.id, grams } : {}) };
+      const estimatedNutrients = estimateFood(food, foodCatalog);
+      if (estimatedNutrients) food.estimatedNutrients = estimatedNutrients;
+      foods.push(food);
     }
     const values = {};
     for (const { id } of nutrients) {
@@ -586,11 +741,13 @@ export function registerGymNutrition(app) {
       const amount = Number(input);
       if (input && Number.isFinite(amount) && amount >= 0) values[id] = amount;
     }
-    return { title, foods, nutrients: values };
+    const nutrientMode = data.get('nutrientMode') === 'estimate' ? 'estimate' : 'manual';
+    const estimate = nutrientMode === 'estimate' ? estimateFoods(foods, foodCatalog) : null;
+    return { title, foods, nutrientMode, nutrients: estimate ? estimate.nutrients : values, ...(estimate ? { manualNutrients: values, nutrientComplete: estimate.complete, nutrientCoverage: estimate.coverage } : {}) };
   }
 
-  function addRecipe({ title, foods, nutrients: values }) {
-    app.state.mealTemplates.push({ id: app.id(), title, foods: foods.map((food) => ({ ...food })), nutrients: { ...values } });
+  function addRecipe({ title, foods, nutrients: values, nutrientMode = 'manual', manualNutrients, nutrientComplete, nutrientCoverage }) {
+    app.state.mealTemplates.push({ id: app.id(), title, foods: foods.map((food) => ({ ...food })), nutrients: { ...values }, nutrientMode, ...(manualNutrients ? { manualNutrients: { ...manualNutrients } } : {}), ...(nutrientMode === 'estimate' ? { nutrientComplete, nutrientCoverage } : {}) });
   }
 
   app.form('recipe-save', (data, form) => {

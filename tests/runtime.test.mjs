@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { localClock, emptyState, createPersistence, backDestination } from '../src/runtime.js';
+import { localClock, emptyState, createPersistence, backDestination, validateState } from '../src/runtime.js';
 
 test('el reloj usa la fecha local, incluido el cambio de año', () => {
   assert.deepEqual(localClock(new Date(2026, 11, 31, 23, 59)), { today: '2026-12-31', now: '2026-12-31T23:59' });
@@ -18,7 +18,12 @@ test('primera apertura vacía; demo y personal mantienen almacenes distintos', a
   await demo.load(example);
   await demo.save(example);
   assert.deepEqual(await personal.load(emptyState()), emptyState());
-  assert.deepEqual(await demo.load(emptyState()), example);
+  const loaded = await demo.load(emptyState());
+  assert.deepEqual(loaded, validateState(structuredClone(example)));
+  assert.deepEqual(loaded.movements, []);
+  assert.deepEqual(loaded.sessions, []);
+  assert.deepEqual(loaded.notes, example.notes);
+  assert.deepEqual(validateState(structuredClone(loaded)), loaded, 'la migración no duplica cuentas ni categorías');
 });
 
 test('serializa escrituras y captura cada cambio antes de la siguiente mutación', async () => {

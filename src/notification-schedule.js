@@ -1,3 +1,5 @@
+import { normalizeMedicationType, medicationPresentation } from './medication-types.js';
+
 // Local wall-clock dates deliberately avoid UTC day boundaries.
 export const NOTIFICATION_OWNER = 'moven-v1';
 export const NOTIFICATION_HORIZON_DAYS = 90;
@@ -46,12 +48,12 @@ export function buildNotificationPlan(state, settings, now = new Date(), options
   if (!preferences.enabled || options.permission !== 'granted' || !Number.isFinite(now.valueOf())) return { notifications, until, truncated: false };
   const en = settings.language === 'en';
   const candidates = [];
-  const add = (kind, key, day, time, title, body, route, extra = {}) => {
+  const add = (kind, key, day, time, title, body, route, extra = {}, smallIcon = 'ic_stat_moven') => {
     const at = localScheduleDate(day, time);
     if (!at || at <= now) return;
     candidates.push({ title, body, channelId: `moven-${kind}`, schedule: { at, allowWhileIdle: true },
       // Capacitor 9 defaults to asking for exact-alarm access. MOVEN never asks for that privilege.
-      isExactNotification: false, isExactMandatory: false, smallIcon: 'ic_stat_moven',
+      isExactNotification: false, isExactMandatory: false, smallIcon,
       extra: { owner: NOTIFICATION_OWNER, kind, key, route, date: day, time, ...extra } });
   };
   if (preferences.reminders !== false) {
@@ -66,13 +68,16 @@ export function buildNotificationPlan(state, settings, now = new Date(), options
     if (preferences.medication !== false) for (const record of state.medication ?? []) {
       const schedule = activeMedicationSchedule(record, day);
       if (!schedule) continue;
+      const medicationType = normalizeMedicationType(schedule.medicationType);
+      const presentation = medicationPresentation(medicationType, en ? 'en' : 'es');
+      const occurrence = presentation.occurrence.toLowerCase();
       for (const time of new Set(schedule.times ?? [])) {
         const key = [record.id, day, time].join('|');
         const status = state.medicationLog?.[key];
         if (status && status !== 'pending') continue;
         add('medication', key, day, time, schedule.name || (en ? 'Medication' : 'Medicación'),
-          [schedule.dose, en ? 'Review and record this dose in MOVEN.' : 'Revisa y registra esta toma en MOVEN.'].filter(Boolean).join(' · '),
-          'medication', { recordId: record.id });
+          [presentation.label, schedule.dose, en ? `Review and record this ${occurrence} in MOVEN.` : `Revisa y registra ${medicationType === 'other' ? 'este' : 'esta'} ${occurrence} en MOVEN.`].filter(Boolean).join(' · '),
+          'medication', { recordId: record.id, medicationType }, `ic_medication_${medicationType}`);
       }
     }
     if (preferences.capture) add('capture', `capture|${day}`, day, preferences.captureTime, en ? 'Record your day' : 'Registra tu día',

@@ -1,17 +1,26 @@
 # MOVEN
 
-## Novedades de la versión 0.2.0
+## Novedades de la versión 0.3.0
 
-Configuración de tema claro, oscuro o del sistema; interfaz en español o inglés; moneda por movimiento y balances separados; período financiero del día 1 al 31 con ajuste a meses cortos; inicio de semana, calendario en mes/semana/agenda y orden de actividades; bloques de Hoy reordenables y ocultables.
+Dinero permite crear cuentas y consultar sus saldos por moneda. El saldo incluye el importe inicial, ingresos, gastos, ajustes y transferencias; el neto del período muestra ingresos menos gastos. Los ajustes de saldo y las transferencias no se cuentan como ingresos ni gastos. Puedes gestionar categorías y subcategorías; al transferir entre monedas, indicas los dos importes sin conversión automática.
 
-En Configuración → Tus datos puedes exportar e importar copias completas JSON o Markdown. La vista previa permite combinar registros sin duplicar IDs o reemplazar con confirmación. La copia preventiva permite deshacer la última importación incluso después de reabrir la app. Solo se importan respaldos de MOVEN.
+Gym incluye 6 plantillas: Upper, Lower, Push, Pull, Legs y Full Body. Cada plantilla se abre en el editor para cambiar ejercicios y series antes de guardarla. La biblioteca contiene 15 ejercicios con ilustraciones SVG originales y permite registrar ejercicios propios. El historial conserva las sesiones y sus pesos aunque edites una rutina. Las estadísticas muestran sesiones de los últimos 7 días, volumen registrado (kg × repeticiones) y récords con comparaciones cuando existen datos previos.
 
-El código Android incluye notificaciones locales para recordatorios, medicación y registro diario; widget MOVEN Hoy con balance por moneda, hábitos y recordatorio. En Android se solicita permiso al activar avisos. Las tomas y el aviso diario se preparan para 90 días y se renuevan al abrir/usar la app, hasta 450 próximos avisos. Android puede retrasar su entrega. El widget se añade desde Configuración o desde el selector del inicio de Android.
+Nutrición estima calorías y macros a partir de gramos y 38 alimentos de USDA FoodData Central, disponibles sin conexión. Elige la referencia que corresponda a la preparación: el peso de un alimento crudo y el de uno cocido no son intercambiables. Las comidas y recetas indican su cobertura; cuando faltan referencias o gramos, el total se presenta como parcial. Los alimentos desconocidos no se convierten en cero y los valores manuales se conservan.
 
-Para probar funciones del teléfono hay que compilar e instalar el APK. La revisión realizada aquí incluye 49 pruebas automatizadas, compilación web, sincronización de plugins Android, revisión XML y recorridos de navegador a 360 px. La compilación nativa y la prueba en un teléfono quedan pendientes de disponer del SDK.
+El objetivo diario puede introducirse manualmente o estimarse con Mifflin–St Jeor, un factor de actividad ajustable (1,4; 1,6; 1,8 o 2) y un déficit de 0–20 %. La estimación es orientativa y solo se ofrece a adultos de 18–100 años, fuera de embarazo y lactancia. Para menores de edad, mayores de 100 años, embarazo o lactancia, utiliza un objetivo manual con orientación profesional. Los objetivos inferiores a 1000 kcal requieren revisión y no se aceptan como metas válidas; esto no limita las calorías que puedes registrar en una comida.
 
-Para actualizar dependencias en PowerShell usa npm.cmd install y después .\iniciar.cmd Sincronizar. El identificador ec.moven.app y las claves de datos se conservan. La versión Android pasa a versionCode 2 y versionName 0.2.0.
+Hábitos admite objetivos con cantidades y unidades, muestra el avance proporcional y conserva los registros previos. Medicación distingue 8 presentaciones: pastilla, jarabe, crema, inyección, gotas, inhalador, parche y otra. El texto de confirmación cambia según corresponda a una toma, aplicación, inhalación o registro.
 
+Android incluye un widget de resumen 4 × 4 y un acceso rápido 1 × 1. Se añaden desde Configuración o desde el selector de widgets del teléfono. El resumen usa los registros locales y señala cuando los datos nutricionales son parciales. La pantalla de apertura permanece al menos 700 ms y dispone de una salida de respaldo a los 4 segundos.
+
+Se conservan el tema claro, oscuro o del sistema; el idioma español o inglés; el inicio de semana; las vistas de calendario y los bloques de Hoy configurables. En Configuración → Tus datos puedes exportar e importar respaldos de MOVEN en JSON o Markdown, revisar la vista previa y combinar o reemplazar registros. La copia preventiva permite deshacer la última importación incluso después de reabrir la app.
+
+Los avisos locales para recordatorios, medicación y registro diario requieren permiso en Android. Las tomas y el aviso diario se preparan para 90 días y se renuevan al abrir o usar la app, con un máximo de 450 próximos avisos. Android puede retrasar su entrega.
+
+La validación de esta versión incluye pruebas automatizadas, compilación web y análisis de los XML nativos. La compilación del APK y las pruebas en un dispositivo siguen pendientes porque el SDK Android no está accesible en el entorno de trabajo. Los widgets, avisos y tiempos de apertura deben comprobarse en el teléfono cuando esté disponible.
+
+La versión Android usa `versionCode 3` y `versionName 0.3.0`. Se conservan el identificador `ec.moven.app` y las claves de datos. Para actualizar tu proyecto manualmente, sigue [ACTUALIZAR-v0.3.txt](ACTUALIZAR-v0.3.txt).
 
 Proyecto editable de MOVEN para VS Code, con vista previa web mediante Vite y proyecto Android mediante Capacitor. La interfaz conserva la base del prototipo de Figma.
 
@@ -45,8 +54,12 @@ La aplicación empieza con tus listas vacías y utiliza la fecha local actual. P
 - `index.html` carga la aplicación.
 - `src/main.js` coordina Hoy, Módulos, navegación y acciones compartidas.
 - `src/money-notes.js` contiene Dinero, presupuestos y Notas.
+- `src/finance-ledger.js` contiene cuentas, saldos, categorías, ajustes y transferencias.
 - `src/gym-nutrition.js` contiene Gym, sesiones, comidas y recetas.
+- `src/exercise-catalog.js` y `src/exercise-visuals.js` contienen ejercicios, plantillas e ilustraciones propias.
+- `src/nutrition-model.js` calcula estimaciones y objetivos; `src/food-catalog.json` contiene los alimentos y sus enlaces de origen.
 - `src/day-modules.js` contiene Recordatorios y Hábitos.
+- `src/medication-types.js` define las presentaciones e iconos de medicación.
 - `src/planning.js` contiene Medicación y Calendario.
 - Las hojas CSS en `src/` controlan colores, distribución y tamaños.
 - `capacitor.config.json` configura el identificador y el paquete Android.
@@ -93,6 +106,18 @@ Sin npm en el PATH: `.\iniciar.cmd Pruebas` y `.\iniciar.cmd Compilar`. También
 
 Después de modificar la interfaz o las funciones, prueba en el navegador la pantalla afectada. Para comprobar ese cambio en el teléfono, vuelve a generar e instalar el APK.
 
+## Guardar una versión con Git
+
+Antes de aplicar una actualización, exporta un respaldo JSON desde Configuración → Tus datos y conserva un punto de regreso del código. En la carpeta original del proyecto, revisa los archivos antes de incluirlos en el commit:
+
+```sh
+git status
+git add -A
+git commit -m "Respaldo antes de MOVEN 0.3"
+```
+
+Si todavía no usas Git en esa carpeta, puedes ejecutar `git init` antes de esos pasos. Conserva `.git`, `android/local.properties` y tus claves de firma. La actualización se copia manualmente al proyecto original; no hace falta que una herramienta modifique tu carpeta de OneDrive.
+
 ## Datos y funciones del teléfono
 
 En Android, los registros se guardan en el teléfono mediante Capacitor Preferences (SharedPreferences). En la vista previa web se utiliza el almacenamiento local del navegador. La app instalada y el navegador mantienen registros separados; tampoco se sincronizan entre dispositivos. Borrar los datos o desinstalar la app elimina sus registros locales. Usa datos ficticios durante las pruebas de la demostración.
@@ -103,4 +128,7 @@ Medicación y Recordatorios programan avisos locales cuando están activados y A
 
 - [Capacitor para Android](https://capacitorjs.com/docs/android)
 - [Preparación del entorno de Capacitor](https://capacitorjs.com/docs/getting-started/environment-setup)
+- [USDA FoodData Central](https://fdc.nal.usda.gov/) — cada entrada de `src/food-catalog.json` enlaza su ficha.
+- [Mifflin–St Jeor, publicación original en PubMed](https://pubmed.ncbi.nlm.nih.gov/2305711/)
+- [NIDDK Body Weight Planner](https://www.niddk.nih.gov/bwp) — referencia sobre límites y uso del planificador; los factores de actividad de MOVEN son ajustables.
 - [Prototipo de MOVEN en Figma](https://www.figma.com/make/eVjmPt6q4GAWBN7HXdqk1H)

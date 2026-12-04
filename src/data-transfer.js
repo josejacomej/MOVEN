@@ -1,15 +1,22 @@
 import { SUPPORTED_CURRENCIES } from './finance-settings.js';
+import { EXERCISE_CATALOG } from './exercise-catalog.js';
+import { EXERCISE_PATTERNS } from './exercise-visuals.js';
+import { medicationTypes } from './medication-types.js';
 
-export const BACKUP_SCHEMA_VERSION = 1;
+export const BACKUP_SCHEMA_VERSION = 2;
 export const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
 const MAX_RECORDS = 20000;
 const MAX_TOTAL_RECORDS = 100000;
-const COLLECTIONS = ['movements', 'budgets', 'notes', 'routines', 'sessions', 'meals', 'mealTemplates', 'reminders', 'habits', 'medication', 'calendarEvents'];
+const LEGACY_COLLECTIONS = ['movements', 'budgets', 'notes', 'routines', 'sessions', 'meals', 'mealTemplates', 'reminders', 'habits', 'medication', 'calendarEvents'];
+const NEW_COLLECTIONS = ['accounts', 'moneyCategories', 'balanceAdjustments', 'moneyTransfers', 'customExercises'];
+const COLLECTIONS = [...LEGACY_COLLECTIONS, ...NEW_COLLECTIONS];
 const LABELS = {
   movements: ['Movimientos', 'Transactions'], budgets: ['Presupuestos', 'Budgets'], notes: ['Notas', 'Notes'],
   routines: ['Rutinas', 'Routines'], sessions: ['Entrenamientos', 'Workouts'], meals: ['Comidas', 'Meals'],
   mealTemplates: ['Recetas', 'Recipes'], reminders: ['Recordatorios', 'Reminders'], habits: ['Hábitos', 'Habits'],
   medication: ['Medicación', 'Medication'], calendarEvents: ['Eventos', 'Events'], medicationLog: ['Historial de tomas', 'Dose history'],
+  accounts: ['Cuentas', 'Accounts'], moneyCategories: ['Categorías de dinero', 'Money categories'], balanceAdjustments: ['Ajustes de saldo', 'Balance adjustments'],
+  moneyTransfers: ['Transferencias', 'Transfers'], customExercises: ['Ejercicios personales', 'Custom exercises'], nutritionProfile: ['Perfil de nutrición', 'Nutrition profile'],
 };
 const ERRORS = {
   size: ['El archivo supera el límite de 10 MB.', 'The file exceeds the 10 MB limit.'],
@@ -105,8 +112,34 @@ function foods(record, path) {
     if (!object(food)) fail('structure', `${path}.foods.${i}`);
     text(food.name, `${path}.foods.${i}.name`, true);
     text(food.portion, `${path}.foods.${i}.portion`, true);
+    if (Object.hasOwn(food, 'foodId')) {
+      id(food.foodId, `${path}.foods.${i}.foodId`);
+      number(food.grams, `${path}.foods.${i}.grams`, false, Number.MIN_VALUE);
+    } else if (Object.hasOwn(food, 'grams')) number(food.grams, `${path}.foods.${i}.grams`, false, Number.MIN_VALUE);
+    if (Object.hasOwn(food, 'estimatedNutrients')) nutrients(food.estimatedNutrients, `${path}.foods.${i}.estimatedNutrients`);
   });
   nutrients(record.nutrients, `${path}.nutrients`);
+  if (Object.hasOwn(record, 'nutrientMode')) choice(record.nutrientMode, ['manual', 'estimate'], `${path}.nutrientMode`);
+  if (Object.hasOwn(record, 'manualNutrients')) nutrients(record.manualNutrients, `${path}.manualNutrients`);
+  if (Object.hasOwn(record, 'nutrientComplete')) boolean(record.nutrientComplete, `${path}.nutrientComplete`);
+  if (Object.hasOwn(record, 'nutrientCoverage')) number(record.nutrientCoverage, `${path}.nutrientCoverage`, false, 0, 1);
+}
+
+function validateNutritionProfile(profile) {
+  if (!object(profile)) fail('structure', 'nutritionProfile');
+  if (Object.hasOwn(profile, 'mode')) choice(profile.mode, ['manual', 'estimate'], 'nutritionProfile.mode');
+  if (Object.hasOwn(profile, 'sex')) choice(profile.sex, ['', 'male', 'female'], 'nutritionProfile.sex');
+  for (const key of ['pregnant', 'breastfeeding']) if (Object.hasOwn(profile, key)) boolean(profile[key], `nutritionProfile.${key}`);
+  for (const key of ['weightKg', 'heightCm', 'manualCalories']) if (Object.hasOwn(profile, key)) number(profile[key], `nutritionProfile.${key}`, false, Number.MIN_VALUE);
+  if (Object.hasOwn(profile, 'age')) number(profile.age, 'nutritionProfile.age', false, 0, 150);
+  if (Object.hasOwn(profile, 'activity')) choice(profile.activity, [1.4, 1.6, 1.8, 2], 'nutritionProfile.activity');
+  if (Object.hasOwn(profile, 'deficitPercent')) number(profile.deficitPercent, 'nutritionProfile.deficitPercent', false, 0, 20);
+}
+
+// A future extension can carry an additional collection without its new ids
+// disappearing when both copies contain it. Other JSON metadata stays intact.
+function extraCollections(...states) {
+  return [...new Set(states.flatMap(state => Object.entries(state).filter(([key, value]) => !COLLECTIONS.includes(key) && Array.isArray(value) && value.length && value.every(item => object(item) && Object.hasOwn(item, 'id'))).map(([key]) => key)))];
 }
 function validateSettings(settings) {
   if (!object(settings)) fail('structure', 'settings');
@@ -123,7 +156,7 @@ function validateSettings(settings) {
   }
   for (const key of ['notifications', 'widget']) if (Object.hasOwn(settings, key)) {
     if (!object(settings[key])) fail('structure', `settings.${key}`);
-    const booleans = key === 'widget' ? ['showBalance', 'showHabits', 'showReminder'] : ['enabled', 'reminders', 'medication', 'capture'];
+    const booleans = key === 'widget' ? ['showBalance', 'showHabits', 'showReminder', 'showMedication', 'showActivity'] : ['enabled', 'reminders', 'medication', 'capture'];
     for (const field of booleans) if (Object.hasOwn(settings[key], field)) boolean(settings[key][field], `settings.${key}.${field}`);
     if (key === 'notifications' && Object.hasOwn(settings[key], 'captureTime')) time(settings[key].captureTime, 'settings.notifications.captureTime');
   }
@@ -134,7 +167,8 @@ export function validateBackupState(input) {
   jsonValue(input);
   const state = clone(input);
   let total = 0;
-  for (const key of COLLECTIONS) {
+  for (const key of [...COLLECTIONS, ...extraCollections(state)]) {
+    if (!Object.hasOwn(state, key) && NEW_COLLECTIONS.includes(key)) continue;
     array(state[key], key);
     total += state[key].length;
     const ids = new Set();
@@ -150,12 +184,79 @@ export function validateBackupState(input) {
   if (!object(state.medicationLog)) fail('structure', 'medicationLog');
   if (Object.keys(state.medicationLog).length > MAX_TOTAL_RECORDS) fail('count', 'medicationLog');
   if (state.settings !== undefined) validateSettings(state.settings);
+  if (Object.hasOwn(state, 'nutritionProfile')) validateNutritionProfile(state.nutritionProfile);
+
+  const accounts = new Map((state.accounts ?? []).map(record => [record.id, record]));
+  const categories = new Map((state.moneyCategories ?? []).map(record => [record.id, record]));
+  const signedInteger = (value, path) => number(value, path, true, Number.MIN_SAFE_INTEGER);
+  for (const [i, r] of (state.accounts ?? []).entries()) {
+    const p = `accounts.${i}`;
+    text(r.name, `${p}.name`, true); choice(r.currency, SUPPORTED_CURRENCIES, `${p}.currency`);
+    signedInteger(r.openingBalanceCents, `${p}.openingBalanceCents`);
+    choice(r.type, ['cash', 'bank', 'savings', 'credit', 'other'], `${p}.type`); boolean(r.archived, `${p}.archived`);
+  }
+  const subcategoryIds = new Set();
+  for (const [i, r] of (state.moneyCategories ?? []).entries()) {
+    const p = `moneyCategories.${i}`;
+    text(r.name, `${p}.name`, true); choice(r.type, ['income', 'expense'], `${p}.type`); boolean(r.archived, `${p}.archived`); array(r.subcategories, `${p}.subcategories`);
+    for (const [n, subcategory] of r.subcategories.entries()) {
+      const q = `${p}.subcategories.${n}`;
+      if (!object(subcategory)) fail('structure', q);
+      id(subcategory.id, `${q}.id`);
+      if (subcategoryIds.has(subcategory.id)) fail('id', `${q}.id`);
+      subcategoryIds.add(subcategory.id);
+      text(subcategory.name, `${q}.name`, true); boolean(subcategory.archived, `${q}.archived`);
+    }
+  }
+  function financeReferences(record, path, type) {
+    if (Object.hasOwn(record, 'accountId')) {
+      id(record.accountId, `${path}.accountId`);
+      const account = accounts.get(record.accountId);
+      if (!account || account.currency !== (record.currency ?? 'USD')) fail('reference', `${path}.accountId`);
+    }
+    let category;
+    if (Object.hasOwn(record, 'categoryId')) {
+      id(record.categoryId, `${path}.categoryId`); category = categories.get(record.categoryId);
+      if (!category || category.type !== type) fail('reference', `${path}.categoryId`);
+    }
+    if (Object.hasOwn(record, 'subcategoryId')) {
+      id(record.subcategoryId, `${path}.subcategoryId`);
+      if (!category?.subcategories.some(item => item.id === record.subcategoryId)) fail('reference', `${path}.subcategoryId`);
+    }
+    if (Object.hasOwn(record, 'subcategory')) text(record.subcategory, `${path}.subcategory`, true);
+  }
+  for (const [i, r] of (state.balanceAdjustments ?? []).entries()) {
+    const p = `balanceAdjustments.${i}`;
+    id(r.accountId, `${p}.accountId`); if (!accounts.has(r.accountId)) fail('reference', `${p}.accountId`);
+    signedInteger(r.deltaCents, `${p}.deltaCents`); day(r.date, `${p}.date`); text(r.memo, `${p}.memo`);
+  }
+  for (const [i, r] of (state.moneyTransfers ?? []).entries()) {
+    const p = `moneyTransfers.${i}`;
+    id(r.fromAccountId, `${p}.fromAccountId`); id(r.toAccountId, `${p}.toAccountId`);
+    const from = accounts.get(r.fromAccountId), to = accounts.get(r.toAccountId);
+    if (!from || !to || from.id === to.id) fail('reference', p);
+    number(r.fromCents, `${p}.fromCents`, true, 1); number(r.toCents, `${p}.toCents`, true, 1);
+    if (from.currency === to.currency && r.fromCents !== r.toCents) fail('reference', `${p}.toCents`);
+    day(r.date, `${p}.date`); text(r.memo, `${p}.memo`);
+  }
+  const exerciseIds = new Set(EXERCISE_CATALOG.map(record => record.id));
+  for (const [i, r] of (state.customExercises ?? []).entries()) {
+    const p = `customExercises.${i}`;
+    if (exerciseIds.has(r.id)) fail('id', `${p}.id`);
+    exerciseIds.add(r.id); text(r.name, `${p}.name`, true); text(r.muscle, `${p}.muscle`, true); choice(r.pattern, EXERCISE_PATTERNS, `${p}.pattern`);
+  }
+  function exerciseReference(exercise, path) {
+    if (!Object.hasOwn(exercise, 'exerciseId')) return;
+    id(exercise.exerciseId, `${path}.exerciseId`);
+    if (!exerciseIds.has(exercise.exerciseId)) fail('reference', `${path}.exerciseId`);
+  }
   for (const [i, r] of state.movements.entries()) {
     const p = `movements.${i}`;
     choice(r.type, ['income', 'expense'], `${p}.type`); number(r.cents, `${p}.cents`, true, 1);
     text(r.category, `${p}.category`, true); text(r.memo, `${p}.memo`); day(r.date, `${p}.date`);
     if (r.currency === undefined) r.currency = 'USD';
     choice(r.currency, SUPPORTED_CURRENCIES, `${p}.currency`);
+    financeReferences(r, p, r.type);
   }
   for (const [i, r] of state.budgets.entries()) {
     const p = `budgets.${i}`;
@@ -164,6 +265,7 @@ export function validateBackupState(input) {
     day(`${r.month}-01`, `${p}.month`);
     if (r.currency === undefined) r.currency = 'USD';
     choice(r.currency, SUPPORTED_CURRENCIES, `${p}.currency`);
+    financeReferences(r, p, 'expense');
   }
   for (const [i, r] of state.notes.entries()) {
     const p = `notes.${i}`;
@@ -179,6 +281,7 @@ export function validateBackupState(input) {
       if (typeof exercise === 'string') return text(exercise, `${p}.exercises.${n}`, true);
       if (!object(exercise)) fail('structure', `${p}.exercises.${n}`);
       text(exercise.name, `${p}.exercises.${n}.name`, true); number(exercise.sets, `${p}.exercises.${n}.sets`, true, 1, 1000);
+      exerciseReference(exercise, `${p}.exercises.${n}`);
     });
   }
   for (const [i, r] of state.sessions.entries()) {
@@ -189,6 +292,7 @@ export function validateBackupState(input) {
     r.exercises.forEach((exercise, n) => {
       if (!object(exercise)) fail('structure', `${p}.exercises.${n}`);
       text(exercise.name, `${p}.exercises.${n}.name`, true); array(exercise.sets, `${p}.exercises.${n}.sets`, 1);
+      exerciseReference(exercise, `${p}.exercises.${n}`);
       exercise.sets.forEach((set, m) => {
         if (!object(set)) fail('structure', `${p}.exercises.${n}.sets.${m}`);
         number(set.kg, `${p}.exercises.${n}.sets.${m}.kg`); number(set.reps, `${p}.exercises.${n}.sets.${m}.reps`, true, 1, 100000);
@@ -206,6 +310,17 @@ export function validateBackupState(input) {
     const p = `habits.${i}`; text(r.title, `${p}.title`, true); array(r.history, `${p}.history`);
     r.history.forEach((entry, n) => day(entry, `${p}.history.${n}`));
     if (new Set(r.history).size !== r.history.length) fail('value', `${p}.history`);
+    for (const key of ['target', 'step']) if (Object.hasOwn(r, key)) number(r[key], `${p}.${key}`, false, Number.MIN_VALUE);
+    if (Object.hasOwn(r, 'unit')) text(r.unit, `${p}.unit`, true);
+    if (Object.hasOwn(r, 'logs')) {
+      if (!object(r.logs)) fail('structure', `${p}.logs`);
+      if (Object.keys(r.logs).length > MAX_RECORDS) fail('count', `${p}.logs`);
+      for (const [date, entry] of Object.entries(r.logs)) {
+        const q = `${p}.logs.${date}`; day(date, q);
+        if (!object(entry)) fail('structure', q);
+        number(entry.value, `${q}.value`); number(entry.target, `${q}.target`, false, Number.MIN_VALUE); text(entry.unit, `${q}.unit`, true);
+      }
+    }
   }
   for (const [i, r] of state.medication.entries()) {
     const p = `medication.${i}`; array(r.schedules, `${p}.schedules`, 1);
@@ -214,6 +329,7 @@ export function validateBackupState(input) {
       const q = `${p}.schedules.${n}`;
       if (!object(schedule)) fail('structure', q);
       text(schedule.name, `${q}.name`, true); text(schedule.dose, `${q}.dose`); day(schedule.start, `${q}.start`);
+      if (Object.hasOwn(schedule, 'medicationType')) choice(schedule.medicationType, medicationTypes.map(item => item.type), `${q}.medicationType`);
       if (schedule.start <= lastStart) fail('date', `${q}.start`);
       lastStart = schedule.start;
       array(schedule.times, `${q}.times`, 1); schedule.times.forEach((entry, m) => time(entry, `${q}.times.${m}`));
@@ -268,7 +384,7 @@ export function exportMarkdown(state, { language = 'es', ...options } = {}) {
     const label = LABELS[key]?.[english ? 1 : 0] ?? (key === 'settings' ? (english ? 'Settings' : 'Ajustes') : key);
     return `## ${mdText(label)}\n${readable(value)}\n`;
   }).join('\n');
-  const result = `# MOVEN · ${english ? 'Complete backup' : 'Respaldo completo'}\n\n${english ? 'Exported' : 'Exportado'}: ${backup.exportedAt}\n\n${english ? 'This document includes every record, identifier, history entry, and setting. Keep the full JSON block to import it into MOVEN.' : 'Este documento incluye todos los registros, identificadores, historiales y ajustes. Conserva el bloque JSON completo para importarlo en MOVEN.'}\n\n${overview}\n## ${english ? 'Data for restoring in MOVEN' : 'Datos para restaurar en MOVEN'}\n\n<!-- moven-backup:1 -->\n${fence}moven-backup-json\n${json}\n${fence}\n`;
+  const result = `# MOVEN · ${english ? 'Complete backup' : 'Respaldo completo'}\n\n${english ? 'Exported' : 'Exportado'}: ${backup.exportedAt}\n\n${english ? 'This document includes every record, identifier, history entry, and setting. Keep the full JSON block to import it into MOVEN.' : 'Este documento incluye todos los registros, identificadores, historiales y ajustes. Conserva el bloque JSON completo para importarlo en MOVEN.'}\n\n${overview}\n## ${english ? 'Data for restoring in MOVEN' : 'Datos para restaurar en MOVEN'}\n\n<!-- moven-backup:${BACKUP_SCHEMA_VERSION} -->\n${fence}moven-backup-json\n${json}\n${fence}\n`;
   if (size(result) > MAX_IMPORT_BYTES) fail('size');
   return result;
 }
@@ -278,14 +394,14 @@ export function parseBackup(source) {
   if (size(source) > MAX_IMPORT_BYTES) fail('size');
   let json = source.replace(/^\uFEFF/, '').trim();
   if (!json.startsWith('{')) {
-    const block = json.match(/(?:^|\r?\n)<!-- moven-backup:1 -->\r?\n(`{3,})moven-backup-json\r?\n([\s\S]*?)\r?\n\1\s*$/);
+    const block = json.match(/(?:^|\r?\n)<!-- moven-backup:[12] -->\r?\n(`{3,})moven-backup-json\r?\n([\s\S]*?)\r?\n\1\s*$/);
     if (!block) fail('format');
     json = block[2];
   }
   let backup;
   try { backup = JSON.parse(json); } catch { fail('json'); }
   if (!object(backup) || backup.format !== 'moven-backup') fail('format');
-  if (backup.schemaVersion !== BACKUP_SCHEMA_VERSION) fail('version');
+  if (![1, BACKUP_SCHEMA_VERSION].includes(backup.schemaVersion)) fail('version');
   // Unknown envelope fields may express a newer format; do not silently ignore them.
   if (Object.keys(backup).some(key => !['format', 'schemaVersion', 'exportedAt', 'state'].includes(key))) fail('structure', 'backup');
   timestamp(backup.exportedAt, 'exportedAt');
@@ -301,23 +417,34 @@ export function prepareImport(source, current, mode = 'merge') {
   const conflicts = [];
   const next = mode === 'replace' ? clone(incoming) : { ...clone(incoming), ...clone(existing) };
   const totals = { incoming: 0, current: 0, added: 0, identical: 0, conflicts: 0, removed: 0, resulting: 0 };
-  for (const key of [...COLLECTIONS, 'medicationLog']) {
+  const collectionKeys = [...COLLECTIONS, ...extraCollections(existing, incoming)].filter(key => Object.hasOwn(existing, key) || Object.hasOwn(incoming, key));
+  for (const key of [...collectionKeys, 'medicationLog']) {
+    // Optional collections stay absent in old backups; merge adds them only if
+    // either side actually contains the collection.
+    const oldRecords = existing[key] ?? (key === 'medicationLog' ? {} : []);
+    const newRecords = incoming[key] ?? (key === 'medicationLog' ? {} : []);
+    if (key !== 'medicationLog') {
+      for (const records of [oldRecords, newRecords]) {
+        array(records, key);
+        for (const record of records) { if (!object(record)) fail('structure', key); id(record.id, `${key}.id`); }
+      }
+    }
     const asMap = value => key === 'medicationLog' ? new Map(Object.entries(value)) : new Map(value.map(record => [record.id, record]));
-    const oldMap = asMap(existing[key]);
-    const newMap = asMap(incoming[key]);
+    const oldMap = asMap(oldRecords);
+    const newMap = asMap(newRecords);
     let added = 0, identical = 0, changed = 0;
     for (const [recordId, record] of newMap) {
       if (!oldMap.has(recordId)) added++;
       else if (equal(oldMap.get(recordId), record)) identical++;
       else {
         changed++;
-        conflicts.push({ collection: key, id: recordId, title: record?.title ?? record?.schedules?.at(-1)?.name ?? recordId, resolution: mode === 'merge' ? 'keep-current' : 'use-imported' });
+        conflicts.push({ collection: key, id: recordId, title: record?.title ?? record?.name ?? record?.schedules?.at(-1)?.name ?? recordId, resolution: mode === 'merge' ? 'keep-current' : 'use-imported' });
       }
     }
     const removed = mode === 'replace' ? [...oldMap.keys()].filter(key => !newMap.has(key)).length : 0;
     if (mode === 'merge') {
-      if (key === 'medicationLog') next[key] = { ...incoming[key], ...existing[key] };
-      else next[key] = [...clone(existing[key]), ...clone(incoming[key].filter(record => !oldMap.has(record.id)))];
+      if (key === 'medicationLog') next[key] = { ...newRecords, ...oldRecords };
+      else next[key] = [...clone(oldRecords), ...clone(newRecords.filter(record => !oldMap.has(record.id)))];
     }
     const resulting = mode === 'merge' ? oldMap.size + added : newMap.size;
     const count = { incoming: newMap.size, current: oldMap.size, added, identical, conflicts: changed, removed, resulting };
@@ -329,7 +456,11 @@ export function prepareImport(source, current, mode = 'merge') {
   const state = validateBackupState(next);
   return {
     mode, state, exportedAt: backup.exportedAt, schemaVersion: backup.schemaVersion,
-    preview: { collections, totals, conflicts, settingsChanged: !equal(existing.settings ?? {}, incoming.settings ?? {}), settingsResolution: mode === 'merge' ? 'keep-current' : 'use-imported' },
+    preview: {
+      collections, totals, conflicts, settingsChanged: !equal(existing.settings ?? {}, incoming.settings ?? {}), settingsResolution: mode === 'merge' ? 'keep-current' : 'use-imported',
+      nutritionProfileChanged: !equal(existing.nutritionProfile ?? {}, incoming.nutritionProfile ?? {}),
+      nutritionProfileResolution: mode === 'merge' && Object.hasOwn(existing, 'nutritionProfile') ? 'keep-current' : 'use-imported',
+    },
   };
 }
 
@@ -355,6 +486,7 @@ export function registerDataTransfer(app) {
       <div class="dt-stats"><span><strong>${totals.added}</strong>${esc(t('nuevos', 'new'))}</span><span><strong>${totals.identical}</strong>${esc(t('idénticos', 'identical'))}</span><span><strong>${totals.conflicts}</strong>${esc(t('conflictos por ID', 'ID conflicts'))}</span><span><strong>${totals.removed}</strong>${esc(t('retirados', 'removed'))}</span></div>
       <div class="dt-table-scroll" tabindex="0" role="region" aria-label="${esc(t('Conteos de importación', 'Import counts'))}"><table class="dt-table"><thead><tr><th>${esc(t('Módulo', 'Module'))}</th><th>${esc(t('Actuales', 'Current'))}</th><th>${esc(t('Archivo', 'File'))}</th><th>${esc(t('Nuevos', 'New'))}</th><th>${esc(t('Conflictos', 'Conflicts'))}</th><th>${esc(t('Resultado', 'Result'))}</th></tr></thead><tbody>${rows}</tbody></table></div>
       ${pending.preview.settingsChanged ? `<p>${esc(pending.mode === 'merge' ? t('Los ajustes del archivo son diferentes; se conservarán los actuales.', 'The file has different settings; your current settings will be kept.') : t('Se restaurarán los ajustes del archivo.', 'The file settings will be restored.'))}</p>` : ''}
+      ${pending.preview.nutritionProfileChanged ? `<p>${esc(pending.preview.nutritionProfileResolution === 'keep-current' ? t('El perfil de nutrición del archivo es diferente; se conservará tu perfil actual.', 'The file has a different nutrition profile; your current profile will be kept.') : t('Se restaurará el perfil de nutrición del archivo.', 'The nutrition profile from the file will be restored.'))}</p>` : ''}
       ${conflicts.length ? `<details><summary>${esc(t('Ver conflictos por ID', 'View ID conflicts'))} (${conflicts.length})</summary><ul class="dt-conflicts">${conflicts.slice(0, 100).map(conflict => `<li><strong>${esc(label(conflict.collection))}</strong>: ${esc(conflict.title)} <code>${esc(conflict.id)}</code> · ${esc(conflict.resolution === 'keep-current' ? t('conservar actual', 'keep current') : t('usar importado', 'use imported'))}</li>`).join('')}</ul>${conflicts.length > 100 ? `<p>${esc(t('Se muestran los primeros 100; el total está incluido arriba.', 'Showing the first 100; all are counted above.'))}</p>` : ''}</details>` : ''}
       ${pending.mode === 'replace' ? `<label class="dt-replace-ack"><input type="checkbox" id="dt-replace-confirm"> <span>${esc(t('Entiendo que se reemplazará el contenido actual por este respaldo.', 'I understand that this backup will replace the current content.'))}</span></label>` : ''}
       <div class="dt-buttons">${button('import-apply', t('Confirmar importación', 'Confirm import'), true, busy)}${button('import-cancel', t('Cancelar', 'Cancel'), false, busy)}</div></section>`;

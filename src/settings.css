@@ -2,6 +2,7 @@
 .settings-card { display: grid; gap: 15px; padding: 18px; }
 .settings-card h2 { font-size: 18px; letter-spacing: -.02em; }
 .settings-hint { font-size: 13px; line-height: 1.5; color: var(--muted); }
+.settings-hint:empty { display: none; }
 .settings-check { display: flex; align-items: center; gap: 12px; min-height: 48px; cursor: pointer; font-size: 14px; }
 .settings-check input { width: 21px; height: 21px; flex: none; accent-color: var(--primary); }
 .settings-check span { display: grid; gap: 4px; }

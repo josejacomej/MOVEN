@@ -79,19 +79,21 @@ export function registerNativeFeatures(app) {
     return result;
   };
 
-  app.requestWidgetPin = async () => {
+  app.requestWidgetPin = async (kind = 'full') => {
+    kind = kind === 'quick' ? 'quick' : 'full';
+    const name = kind === 'quick' ? t('MOVEN Registrar', 'MOVEN Record') : t('MOVEN Hoy', 'MOVEN Today');
     if (!android) {
-      app.toast?.(t('El widget MOVEN Hoy requiere Android.', 'The MOVEN Today widget requires Android.'));
+      app.toast?.(t('Añade los widgets desde MOVEN en tu teléfono Android.', 'Add widgets from MOVEN on your Android phone.'));
       return false;
     }
     try {
-      const result = await Widget.requestPin();
+      const result = await Widget.requestPin({ kind });
       app.toast?.(result.supported
         ? t('Confirma el widget en el inicio de Android.', 'Confirm the widget on your Android home screen.')
-        : t('Mantén pulsado el inicio de Android y busca Widgets → MOVEN Hoy.', 'Long-press your Android home screen and find Widgets → MOVEN Today.'));
+        : t(`Mantén pulsado el inicio de Android y busca Widgets → ${name}.`, `Long-press your Android home screen and find Widgets → ${name}.`));
       return !!result.supported;
     } catch {
-      app.toast?.(t('Añade MOVEN Hoy desde el selector de widgets de Android.', 'Add MOVEN Today using the Android widget picker.'));
+      app.toast?.(t(`Añade ${name} desde el selector de widgets de Android.`, `Add ${name} using the Android widget picker.`));
       return false;
     }
   };

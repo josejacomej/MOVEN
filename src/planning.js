@@ -1,4 +1,5 @@
-const doseLabels = { pending: 'Pendiente', taken: 'Tomada', omitted: 'Omitida' };
+import { medicationTypes, normalizeMedicationType, medicationIcon, medicationPresentation } from './medication-types.js';
+
 const doseKey = (id, date, time) => [id, date, time].join('|');
 const midnight = (date) => new Date(`${date}T00:00:00Z`);
 const iso = (date) => date.toISOString().slice(0, 10);
@@ -37,8 +38,25 @@ export function sortCalendarEntries(entries, sort = 'time', locale = 'es-EC') {
   return [...entries].sort((a, b) => primary(a, b) || time(a, b) || type(a, b) || title(a, b));
 }
 
-function scheduleForDay(medication, day) {
+export function scheduleForDay(medication, day) {
   return medication.schedules.findLast((schedule) => schedule.start <= day);
+}
+
+export function ensureMedicationState(state) {
+  for (const medication of state.medication ?? []) {
+    for (const schedule of medication.schedules ?? []) schedule.medicationType = normalizeMedicationType(schedule.medicationType);
+  }
+  return state;
+}
+
+export function medicationDoseList(state, day, locale = 'es-EC') {
+  return (state.medication ?? []).flatMap((medication) => {
+    const schedule = scheduleForDay(medication, day);
+    return schedule ? schedule.times.map((time) => ({
+      id: medication.id, name: schedule.name, dose: schedule.dose, medicationType: normalizeMedicationType(schedule.medicationType), time, date: day,
+      status: state.medicationLog?.[doseKey(medication.id, day, time)] ?? 'pending',
+    })) : [];
+  }).sort((first, second) => first.time.localeCompare(second.time) || first.name.localeCompare(second.name, locale));
 }
 
 export function seedPlanning(today) {
@@ -47,7 +65,7 @@ export function seedPlanning(today) {
   const medicationId = 'moven-medication-example';
   return {
     medication: [{ id: medicationId, schedules: [{
-      start: shiftDate(today, -4), name: 'Medicación diaria', dose: 'Toma habitual', times: ['09:00', '20:30'],
+      start: shiftDate(today, -4), name: 'Medicación diaria', dose: 'Toma habitual', medicationType: 'pill', times: ['09:00', '20:30'],
     }] }],
     medicationLog: {
       [doseKey(medicationId, yesterday, '09:00')]: 'taken',
@@ -68,17 +86,15 @@ export function registerPlanning(app) {
   const opening = (name, label, params = {}) => `<button class="btn btn-secondary" type="button" ${nav(name, params)}>${icon('plus', 16)} ${label}</button>`;
   const cancel = () => `<button class="btn btn-text" type="button" data-action="planning-back">${t('Cancelar', 'Cancel')}</button>`;
   const formActions = (save) => `<div class="form-actions">${cancel()}<button class="btn btn-primary" type="submit">${save}</button></div>`;
+  ensureMedicationState(app.state);
+  app.medicationIcon = medicationIcon;
+  app.medicationPresentation = (type) => medicationPresentation(type, t('es', 'en'));
 
   function doseList(day) {
-    return app.state.medication.flatMap((medication) => {
-      const schedule = scheduleForDay(medication, day);
-      return schedule ? schedule.times.map((time) => ({
-        id: medication.id, name: schedule.name, dose: schedule.dose, time, date: day,
-        status: app.state.medicationLog[doseKey(medication.id, day, time)] ?? 'pending',
-      })) : [];
-    }).sort((first, second) => first.time.localeCompare(second.time) || first.name.localeCompare(second.name, app.locale ?? 'es-EC'));
+    return medicationDoseList(app.state, day, app.locale ?? 'es-EC');
   }
 
+  app.medicationDoses = doseList;
   app.pendingMedicationDoses = () => doseList(app.today).filter((entry) => entry.status === 'pending');
   app.action('planning-back', () => app.back());
   app.action('medication-status', ({ id, time, day, status }) => {
@@ -91,23 +107,25 @@ export function registerPlanning(app) {
     } else {
       app.state.medicationLog[key] = status;
     }
-    app.save(status === 'taken' ? t('Toma confirmada', 'Dose confirmed') : status === 'omitted' ? t('Toma marcada como omitida', 'Dose marked as skipped') : t('Toma marcada como pendiente', 'Dose marked as pending'));
+    const presentation = app.medicationPresentation(scheduleForDay(record, day).medicationType);
+    app.save(status === 'taken' ? presentation.confirmedLabel : status === 'omitted' ? t('Registro marcado como omitido', 'Medication marked as skipped') : t('Registro marcado como pendiente', 'Medication marked as pending'));
     app.render();
   });
 
   function doseRow(entry, actions) {
-    const info = [entry.time, entry.dose].filter(Boolean).join(' · ');
+    const presentation = app.medicationPresentation(entry.medicationType);
+    const info = [entry.time, presentation.label, entry.dose].filter(Boolean).join(' · ');
     const update = (status, label, style) => `<button type="button" class="btn ${style}" data-action="medication-status"
       data-id="${esc(entry.id)}" data-day="${esc(entry.date)}" data-time="${esc(entry.time)}" data-status="${status}"
       aria-label="${esc(`${label}: ${entry.name}, ${entry.time}`)}">${label}</button>`;
     return `<article class="planning-dose">
       <div class="planning-dose-main">
-        <span class="leading aqua">${icon('pill', 19)}</span>
+        <span class="leading aqua">${medicationIcon(entry.medicationType, 21)}</span>
         <span class="row-copy"><strong class="row-title">${esc(entry.name)}</strong><span class="row-meta">${esc(info)}</span></span>
-        <span class="planning-status ${entry.status}">${t(doseLabels[entry.status], { pending: 'Pending', taken: 'Taken', omitted: 'Skipped' }[entry.status])}</span>
+        <span class="planning-status ${entry.status}">${({ pending: presentation.pendingLabel, taken: presentation.takenLabel, omitted: presentation.omittedLabel })[entry.status]}</span>
       </div>
       ${actions ? `<div class="planning-dose-actions">${entry.status === 'pending'
-        ? update('omitted', t('Omitir', 'Skip'), 'btn-text') + update('taken', t('Confirmar toma', 'Confirm dose'), 'btn-secondary')
+        ? update('omitted', t('Omitir', 'Skip'), 'btn-text') + update('taken', presentation.confirmLabel, 'btn-secondary')
         : update('pending', t('Volver a pendiente', 'Mark pending'), 'btn-text')}</div>` : ''}
     </article>`;
   }
@@ -115,9 +133,9 @@ export function registerPlanning(app) {
   function medicationOverview() {
     const today = doseList(app.today);
     const progress = today.filter((entry) => entry.status === 'taken').length;
-    return `<section>${app.heading(t('Tomas de hoy', 'Today’s doses'), today.length ? t(`${progress} de ${today.length} confirmadas`, `${progress} of ${today.length} confirmed`) : '')}
+    return `<section>${app.heading(t('Medicación de hoy', 'Today’s medication'), today.length ? t(`${progress} de ${today.length} confirmadas`, `${progress} of ${today.length} confirmed`) : '')}
       ${today.length ? `<div class="list-card planning-doses">${today.map((entry) => doseRow(entry, true)).join('')}</div>`
-        : app.empty('pill', t('Hoy no tienes tomas programadas', 'No doses scheduled today'), t('Agrega un horario diario para verlo en Hoy.', 'Add a daily schedule to see it in Today.'))}</section>
+        : app.empty('pill', t('Hoy no tienes medicación programada', 'No medication scheduled today'), t('Agrega un horario diario para verlo en Hoy.', 'Add a daily schedule to see it in Today.'))}</section>
       <section>${app.heading(t('Horarios diarios', 'Daily schedules'))}
         ${app.state.medication.length ? `<div class="list-card">${app.state.medication.map((item) => {
           const current = scheduleForDay(item, app.today);
@@ -126,11 +144,11 @@ export function registerPlanning(app) {
           const scheduleLabel = schedule.times.join(t(' y ', ' and '));
           const change = current !== later ? ` · ${t('Cambio desde', 'Changes from')} ${app.date(later.start)}` : schedule.start > app.today ? ` · ${t('Desde', 'From')} ${app.date(schedule.start)}` : '';
           return `<button class="list-row" type="button" ${nav('medication-edit', { id: item.id })}>
-            <span class="leading aqua">${icon('clock', 19)}</span><span class="row-copy">
-              <strong class="row-title">${esc(schedule.name)}</strong><span class="row-meta">${esc(scheduleLabel + change)}</span>
+            <span class="leading aqua">${medicationIcon(schedule.medicationType, 21)}</span><span class="row-copy">
+              <strong class="row-title">${esc(schedule.name)}</strong><span class="row-meta">${esc(app.medicationPresentation(schedule.medicationType).label)} · ${esc(scheduleLabel + change)}</span>
             </span>${icon('edit', 17)}</button>`;
-        }).join('')}</div>` : app.empty('clock', t('Aún no tienes horarios', 'No schedules yet'), t('Usa Nuevo horario para programar una toma diaria.', 'Use New schedule to plan a daily dose.'))}</section>
-      <p class="planning-hint">${icon('bell', 16)} <span>${t('Consulta tus tomas pendientes en Hoy. Los avisos del teléfono todavía no están activados.', 'Check your pending doses in Today. Phone alerts are not enabled yet.')}</span></p>`;
+        }).join('')}</div>` : app.empty('clock', t('Aún no tienes horarios', 'No schedules yet'), t('Usa Nuevo horario para programar tu medicación diaria.', 'Use New schedule to plan your daily medication.'))}</section>
+      <p class="planning-hint">${icon('bell', 16)} <span>${t('Consulta tu medicación pendiente en Hoy. Configura los avisos en Ajustes.', 'Check your pending medication in Today. Configure alerts in Settings.')}</span></p>`;
   }
 
   function medicationHistory(end) {
@@ -140,7 +158,7 @@ export function registerPlanning(app) {
     const later = end < app.today;
     const start = app.date(days[6]);
     const last = app.date(end);
-    return `<section>${app.heading(t('Historial de tomas', 'Dose history'))}
+    return `<section>${app.heading(t('Historial de medicación', 'Medication history'))}
       <div class="planning-stepper"><button class="icon-btn" type="button" aria-label="${t('Siete días anteriores', 'Previous seven days')}"
         data-action="medication-view" data-tab="history" data-end="${shiftDate(end, -7)}" ${earlier ? '' : 'disabled'}>${icon('chevron-left', 19)}</button>
         <strong>${esc(`${start} – ${last}`)}</strong>
@@ -151,7 +169,7 @@ export function registerPlanning(app) {
         if (!entries.length) return '';
         return `<section class="planning-history-day"><h3>${day === app.today ? t('Hoy', 'Today') : esc(app.date(day, 'full'))}</h3>
           <div class="list-card planning-doses">${entries.map((entry) => doseRow(entry, false)).join('')}</div></section>`;
-      }).join('') || app.empty('history', t('Sin tomas en estas fechas', 'No doses on these dates'), t('Las tomas diarias programadas aparecen aquí.', 'Scheduled daily doses appear here.'))}</div>
+      }).join('') || app.empty('history', t('Sin medicación en estas fechas', 'No medication on these dates'), t('La medicación diaria programada aparece aquí.', 'Scheduled daily medication appears here.'))}</div>
     </section>`;
   }
 
@@ -160,11 +178,11 @@ export function registerPlanning(app) {
     const endDate = isDay(end) && end <= app.today ? end : app.today;
     return app.page({
       title: t('Medicación', 'Medication'),
-      subtitle: t('Horarios y seguimiento de tomas.', 'Schedules and dose tracking.'),
+      subtitle: t('Horarios y seguimiento de medicación.', 'Medication schedules and tracking.'),
       actions: opening('medication-new', t('Nuevo horario', 'New schedule')),
       body: `<div class="stack planning-medication">
         <div class="segment" role="group" aria-label="${t('Vistas de medicación', 'Medication views')}">
-          <button type="button" data-action="medication-view" data-tab="today" aria-pressed="${!history}">${t('Tomas de hoy', 'Today’s doses')}</button>
+          <button type="button" data-action="medication-view" data-tab="today" aria-pressed="${!history}">${t('Medicación de hoy', 'Today’s medication')}</button>
           <button type="button" data-action="medication-view" data-tab="history" aria-pressed="${history}">${t('Historial', 'History')}</button>
         </div>${history ? medicationHistory(endDate) : medicationOverview()}
       </div>`,
@@ -179,7 +197,7 @@ export function registerPlanning(app) {
   }
 
   function medicationForm(medication) {
-    const schedule = medication?.schedules.at(-1) ?? { name: '', dose: '', times: ['09:00'], start: app.today };
+    const schedule = medication?.schedules.at(-1) ?? { name: '', dose: '', medicationType: 'pill', times: ['09:00'], start: app.today };
     const earliest = medication && scheduleForDay(medication, app.today) ? shiftDate(app.today, 1) : app.today;
     const start = schedule.start < earliest ? earliest : schedule.start;
     return app.page({
@@ -188,10 +206,11 @@ export function registerPlanning(app) {
       body: `<form class="card form-grid planning-form" data-form="planning-medication">
         <input type="hidden" name="id" value="${esc(medication?.id ?? '')}">
         <label class="field"><span>${t('Nombre de la medicación', 'Medication name')}</span><input name="name" type="text" maxlength="90" required value="${esc(schedule.name)}" placeholder="${t('Ej. Medicación diaria', 'E.g. Daily medication')}"></label>
-        <label class="field"><span>${t('Indicaciones', 'Instructions')} <small>${t('(opcional)', '(optional)')}</small></span><input name="dose" type="text" maxlength="120" value="${esc(schedule.dose)}" placeholder="${t('Ej. Toma habitual', 'E.g. Usual dose')}"></label>
+        <fieldset class="medication-type-fieldset"><legend>${t('Tipo de medicación', 'Medication type')}</legend><div class="medication-type-options">${medicationTypes.map(({ type, es, en }) => `<label class="medication-type-option"><input type="radio" name="medicationType" value="${type}" ${normalizeMedicationType(schedule.medicationType) === type ? 'checked' : ''} required><span>${medicationIcon(type, 29)}<strong>${esc(t(es, en))}</strong></span></label>`).join('')}</div></fieldset>
+        <label class="field"><span>${t('Indicaciones', 'Instructions')} <small>${t('(opcional)', '(optional)')}</small></span><input name="dose" type="text" maxlength="120" value="${esc(schedule.dose)}" placeholder="${t('Indicaciones que quieres recordar', 'Instructions you want to remember')}"></label>
         <label class="field"><span>${t('Fecha de inicio', 'Start date')}</span><input name="start" type="date" min="${earliest}" required value="${esc(start)}"></label>
         <fieldset class="planning-times">
-          <legend>${t('Horas de toma', 'Dose times')}</legend>
+          <legend>${t('Horas programadas', 'Scheduled times')}</legend>
           <div class="planning-time-fields">${schedule.times.map(timeField).join('')}</div>
           <button class="btn btn-text" type="button" data-action="planning-add-time">${icon('plus', 16)} ${t('Añadir hora', 'Add time')}</button>
         </fieldset>${formActions(t('Guardar horario', 'Save schedule'))}
@@ -243,10 +262,10 @@ export function registerPlanning(app) {
       return;
     }
     if (new Set(times).size !== times.length) {
-      app.toast(t('Selecciona una hora distinta para cada toma.', 'Choose a different time for each dose.'));
+      app.toast(t('Selecciona una hora distinta para cada registro.', 'Choose a different time for each entry.'));
       return;
     }
-    const schedule = { name, dose, start, times: times.toSorted() };
+    const schedule = { name, dose, start, medicationType: normalizeMedicationType(data.get('medicationType')), times: times.toSorted() };
     if (item) {
       item.schedules = [...item.schedules.filter((previous) => previous.start <= app.today), schedule];
     } else {

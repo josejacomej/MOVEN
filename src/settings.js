@@ -4,6 +4,7 @@ export const homeSectionNames = {
   attention: ['Por atender', 'Needs attention'], money: ['Dinero', 'Money'], gym: ['Próxima rutina', 'Next workout'],
   nutrition: ['Siguiente comida', 'Next meal'], agenda: ['Agenda de hoy', "Today's agenda"], fit: ['Vida Fit', 'Fit Life'],
   completed: ['Hábitos completados', 'Completed habits'],
+  progress: ['Tu progreso', 'Your progress'],
 };
 
 export function registerSettings(app) {
@@ -15,7 +16,7 @@ export function registerSettings(app) {
   const card = (title, body, description = '') => `<section class="card settings-card"><h2>${esc(title)}</h2>${description ? `<p class="settings-hint">${esc(description)}</p>` : ''}${body}</section>`;
   const notificationStatus = () => {
     const status = app.nativeNotificationStatus;
-    if (!app.isNative) return t('Disponible al instalar el APK de Android.', 'Available in the installed Android APK.');
+    if (!app.isNative) return '';
     if (!app.settings.notifications.enabled) return t('Avisos desactivados.', 'Notifications are disabled.');
     if (status?.error) return t('No se pudieron programar los avisos. Revisa los permisos de MOVEN en Android y vuelve a abrir la app.', 'Notifications could not be scheduled. Check MOVEN permissions in Android and reopen the app.');
     if (status?.permission !== 'granted') return t('Falta el permiso de notificaciones de Android.', 'Android notification permission is missing.');
@@ -47,7 +48,7 @@ export function registerSettings(app) {
         `)}
         ${card(t('Pantalla Hoy', 'Today screen'), `<p class="settings-hint">${esc(t('Mueve u oculta los bloques que ves en tu inicio.', 'Move or hide blocks on your home screen.'))}</p><button class="btn btn-secondary" type="button" ${nav('home-settings')}>${icon('layers', 18)} ${esc(t('Personalizar Hoy', 'Customize Today'))}</button>`)}
         ${card(t('Notificaciones', 'Notifications'), `
-          <p class="settings-hint">${esc(app.isNative ? t('Los avisos se programan en Android y pueden llegar con MOVEN cerrada. Android puede retrasarlos. Se renuevan al abrir la app.', 'Notifications are scheduled on Android and can arrive while MOVEN is closed. Android may delay them. Opening the app renews them.') : t('Configura los avisos aquí y actívalos desde el APK de Android.', 'Configure notifications here and enable them in the Android APK.'))}</p>
+          <p class="settings-hint">${esc(t('Elige qué quieres recordar y a qué hora.', 'Choose what to remember and when.'))}</p>
           ${check('notificationsEnabled', t('Activar notificaciones', 'Enable notifications'), s.notifications.enabled)}
           ${check('notifyReminders', t('Mis recordatorios', 'My reminders'), s.notifications.reminders)}
           ${check('notifyMedication', t('Horarios de medicación', 'Medication schedules'), s.notifications.medication)}
@@ -60,7 +61,10 @@ export function registerSettings(app) {
           ${check('widgetBalance', t('Mostrar balance', 'Show balance'), s.widget.showBalance)}
           ${check('widgetHabits', t('Mostrar hábitos', 'Show habits'), s.widget.showHabits)}
           ${check('widgetReminder', t('Mostrar próximo recordatorio', 'Show next reminder'), s.widget.showReminder)}
+          ${check('widgetMedication', t('Mostrar medicación y cuidados', 'Show medication and care'), s.widget.showMedication)}
+          ${check('widgetActivity', t('Mostrar actividad y nutrición', 'Show activity and nutrition'), s.widget.showActivity)}
           <button class="btn btn-secondary" type="submit" name="intent" value="widget">${icon('grid', 18)} ${esc(t('Guardar y añadir widget', 'Save and add widget'))}</button>
+          <button class="btn btn-secondary" type="submit" name="intent" value="quick-widget">${icon('plus', 18)} ${esc(t('Guardar y añadir botón + de 1×1', 'Save and add 1×1 + button'))}</button>
         `)}
         ${card(t('Tus datos', 'Your data'), `<p class="settings-hint">${esc(t('Exporta todo y restaura tus registros desde una copia.', 'Export everything and restore your records from a backup.'))}</p><button class="btn btn-secondary" type="button" ${nav('data-transfer')}>${icon('copy', 18)} ${esc(t('Exportar e importar', 'Export and import'))}</button>`)}
         <div class="form-actions"><button class="btn btn-secondary" type="button" data-action="back">${esc(t('Cancelar', 'Cancel'))}</button><button class="btn btn-primary" type="submit">${esc(t('Guardar configuración', 'Save settings'))}</button></div>
@@ -76,7 +80,7 @@ export function registerSettings(app) {
         monthStartsOn: Number(data.get('monthStartsOn')), weekStartsOn: Number(data.get('weekStartsOn')),
         calendarView: data.get('calendarView'), calendarSort: data.get('calendarSort'),
         notifications: { enabled: data.has('notificationsEnabled'), reminders: data.has('notifyReminders'), medication: data.has('notifyMedication'), capture: data.has('notifyCapture'), captureTime: data.get('captureTime') },
-        widget: { showBalance: data.has('widgetBalance'), showHabits: data.has('widgetHabits'), showReminder: data.has('widgetReminder') },
+        widget: { showBalance: data.has('widgetBalance'), showHabits: data.has('widgetHabits'), showReminder: data.has('widgetReminder'), showMedication: data.has('widgetMedication'), showActivity: data.has('widgetActivity') },
       });
       const wantsNotifications = next.notifications.enabled && app.nativeNotificationStatus?.permission !== 'granted';
       if (wantsNotifications) {
@@ -84,8 +88,9 @@ export function registerSettings(app) {
         if (!granted) next.notifications.enabled = false;
       }
       const saved = await app.commitState({ ...app.state, settings: next }, next.language === 'en' ? 'Settings saved' : 'Configuración guardada');
-      if (saved && data.get('intent') === 'widget') await app.requestWidgetPin?.();
-      if (saved && wantsNotifications && !next.notifications.enabled) app.toast(t('Activa el permiso de notificaciones desde el APK de Android.', 'Enable notification permission in the Android APK.'));
+      if (saved && data.get('intent') === 'widget') await app.requestWidgetPin?.('full');
+      if (saved && data.get('intent') === 'quick-widget') await app.requestWidgetPin?.('quick');
+      if (saved && wantsNotifications && !next.notifications.enabled) app.toast(t('No se pudieron activar los avisos. Revisa el permiso de notificaciones.', 'Notifications could not be enabled. Check notification permission.'));
     } finally {
       if (form.isConnected) form.querySelectorAll('button[type=submit]').forEach(item => { item.disabled = false; });
       button?.focus?.();

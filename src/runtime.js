@@ -1,4 +1,7 @@
 import { defaultSettings, normalizeSettings } from './preferences.js';
+import { ensureFinanceState } from './finance-ledger.js';
+import { ensureHabitState } from './habit-progress.js';
+import { ensureMedicationState } from './planning.js';
 export const DATA_VERSION = 1;
 
 export function localClock(date = new Date()) {
@@ -11,6 +14,7 @@ export function emptyState() {
   return {
     movements: [], budgets: [], notes: [], routines: [], sessions: [], meals: [],
     mealTemplates: [], reminders: [], habits: [], medication: [], medicationLog: {}, calendarEvents: [], settings: defaultSettings(),
+    accounts: [], moneyCategories: [], balanceAdjustments: [], moneyTransfers: [], customExercises: [], nutritionProfile: {},
   };
 }
 
@@ -30,6 +34,9 @@ export function validateState(state) {
       item.schedules.some(schedule => typeof schedule.name !== 'string' || typeof schedule.start !== 'string' || !Array.isArray(schedule.times)))) {
     throw new Error('No se pueden leer los horarios de medicación.');
   }
+  ensureFinanceState(result);
+  ensureHabitState(result);
+  ensureMedicationState(result);
   return result;
 }
 
