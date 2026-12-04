@@ -333,17 +333,42 @@ export function registerGymNutrition(app) {
     return previousWeight(app.state.sessions, name, exerciseId);
   }
 
-  app.register('exercise-new', () => app.page({ title: t('Registrar ejercicio', 'Register exercise'), back: true, body: `<form data-form="exercise-save" class="lm-gn-stack"><section class="card lm-gn-form-card"><label class="field"><span>${t('Nombre', 'Name')}</span><input name="name" required maxlength="80"></label><label class="field"><span>${t('Grupo muscular', 'Muscle group')}</span><input name="muscle" required maxlength="50"></label><label class="field"><span>${t('Patrón de movimiento', 'Movement pattern')}</span><select name="pattern">${EXERCISE_PATTERNS.map((pattern) => `<option value="${pattern}">${pattern}</option>`).join('')}</select></label></section>${controls(t('Guardar ejercicio', 'Save exercise'))}</form>` }));
-  app.form('exercise-save', (data, form) => {
+  function exerciseForm(exercise = null) {
+    return app.page({ title: exercise ? t('Editar ejercicio propio', 'Edit custom exercise') : t('Registrar ejercicio', 'Register exercise'), back: true, body: `<form data-form="exercise-save" class="lm-gn-stack"><input type="hidden" name="id" value="${esc(exercise?.id ?? '')}"><section class="card lm-gn-form-card"><label class="field"><span>${t('Nombre', 'Name')}</span><input name="name" required maxlength="80" value="${esc(exercise?.name ?? '')}"></label><label class="field"><span>${t('Grupo muscular', 'Muscle group')}</span><input name="muscle" required maxlength="50" value="${esc(exercise?.muscle ?? '')}"></label><label class="field"><span>${t('Patrón de movimiento', 'Movement pattern')}</span><select name="pattern">${EXERCISE_PATTERNS.map((pattern) => `<option value="${pattern}"${pattern === (exercise?.pattern ?? 'press') ? ' selected' : ''}>${pattern}</option>`).join('')}</select></label>${exercise ? `<p class="lm-gn-muted">${t('El nombre se actualizará en las rutinas vinculadas. Las sesiones anteriores conservarán el nombre y los pesos que registraste.', 'The name will update in linked routines. Earlier workouts will keep their recorded name and weights.')}</p>` : ''}</section>${controls(exercise ? t('Guardar cambios', 'Save changes') : t('Guardar ejercicio', 'Save exercise'))}</form>` });
+  }
+  app.register('exercise-new', () => exerciseForm());
+  app.register('exercise-edit', ({ id } = {}) => {
+    const existing = (app.state.customExercises ?? []).find(item => item.id === id);
+    if (existing && !EXERCISE_CATALOG.some(item => item.id === id)) return exerciseForm(existing);
+    return app.page({ title: t('Ejercicio no disponible', 'Exercise unavailable'), back: true, body: app.empty('dumbbell', t('Ejercicio no disponible', 'Exercise unavailable'), t('Puedes editar los ejercicios que creaste. Vuelve a Gym para elegir uno.', 'You can edit exercises you created. Return to Gym to choose one.')) });
+  });
+  app.form('exercise-save', async (data, form) => {
+    const id = String(data.get('id') ?? '').trim();
+    const custom = app.state.customExercises ?? [];
+    const existing = id ? custom.find(item => item.id === id) : null;
+    if (id && (!existing || EXERCISE_CATALOG.some(item => item.id === id))) { app.toast(t('El ejercicio ya no está disponible para editar.', 'The exercise is no longer available to edit.')); return; }
     const name = requireText(form.elements.name, t('Escribe el nombre del ejercicio.', 'Enter the exercise name.'));
     const muscle = requireText(form.elements.muscle, t('Escribe el grupo muscular.', 'Enter the muscle group.'));
     if (!name || !muscle) return;
-    app.state.customExercises ??= [];
-    if (findExercise(name, app.state.customExercises)) { app.toast(t('Ya existe un ejercicio con ese nombre', 'An exercise with this name already exists')); return; }
-    const pattern = EXERCISE_PATTERNS.includes(data.get('pattern')) ? data.get('pattern') : 'press';
-    app.state.customExercises.push({ id: app.id(), name, muscle, pattern });
+    if (name.length > 80 || muscle.length > 50) { app.toast(t('Usa hasta 80 caracteres para el nombre y 50 para el grupo muscular.', 'Use up to 80 characters for the name and 50 for the muscle group.')); return; }
+    if (findExercise(name, custom.filter(item => item.id !== id))) { app.toast(t('Ya existe un ejercicio con ese nombre', 'An exercise with this name already exists')); return; }
+    const pattern = data.get('pattern');
+    if (!EXERCISE_PATTERNS.includes(pattern)) { app.toast(t('Selecciona un patrón de movimiento válido.', 'Choose a valid movement pattern.')); return; }
+    const record = { ...(existing ?? {}), id: existing?.id ?? app.id(), name, muscle, pattern };
+    const next = { ...app.state,
+      customExercises: existing ? custom.map(item => item.id === id ? record : item) : [...custom, record],
+      routines: existing ? app.state.routines.map(routine => ({ ...routine, exercises: routine.exercises.map(exercise => exercise && typeof exercise === 'object' && exercise.exerciseId === id ? { ...exercise, name } : exercise) })) : app.state.routines,
+    };
+    const message = existing ? t('Ejercicio actualizado', 'Exercise updated') : t('Ejercicio guardado', 'Exercise saved');
+    if (app.commitState) {
+      const ok = await app.commitState(next, message);
+      if (ok) app.back();
+      return;
+    }
+    // Older embedders use save(); the app uses atomic commitState above.
+    app.state = next;
     app.back();
-    app.save(t('Ejercicio guardado', 'Exercise saved'));
+    app.save(message);
   });
 
   function setRow(index) {

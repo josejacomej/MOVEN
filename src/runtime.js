@@ -67,6 +67,13 @@ export function createPersistence(adapter, key) {
       queue = result.catch(() => {});
       return result;
     },
+    reset(state) {
+      // Reserved for the explicit, confirmed reset flow; ordinary writes stay blocked after a load failure.
+      const value = JSON.stringify({ version: DATA_VERSION, state });
+      const result = queue.then(() => adapter.set({ key, value })).then(() => { readable = true; });
+      queue = result.catch(() => {});
+      return result;
+    },
   };
 }
 

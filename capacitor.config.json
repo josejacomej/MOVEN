@@ -5,7 +5,8 @@
   "plugins": {
     "LocalNotifications": {
       "smallIcon": "ic_stat_moven",
-      "iconColor": "#074C48"
+      "iconColor": "#074C48",
+      "presentationOptions": ["badge", "sound", "banner", "list"]
     }
   },
   "android": {

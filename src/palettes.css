@@ -1,0 +1,51 @@
+/* Palettes change the app chrome; module and status colors retain their meaning. */
+:root[data-palette] {
+  --palette-on-primary:#fff; --palette-button-hover:var(--primary-dark);
+  --palette-soft-ink:var(--primary-dark); --palette-soft-hover:var(--primary-soft);
+  --palette-bar:var(--surface); --palette-button-border:var(--primary-soft);
+  --palette-balance-from:#086052; --palette-balance-to:#144c60;
+}
+:root[data-palette="ocean"][data-theme="light"] {
+  --surface:#f1f7fd; --primary:#175da1; --primary-dark:#114879; --primary-soft:#dfedff;
+  --green:#175da1; --mint:#dfedff; --palette-balance-from:#175da1; --palette-balance-to:#19476d;
+}
+:root[data-palette="violet"][data-theme="light"] {
+  --surface:#f7f3fc; --primary:#6b3db5; --primary-dark:#512b8c; --primary-soft:#eee4fc;
+  --green:#6b3db5; --mint:#eee4fc; --palette-balance-from:#6b3db5; --palette-balance-to:#49316e;
+}
+:root[data-palette="sunset"][data-theme="light"] {
+  --surface:#fff7f0; --primary:#9c471f; --primary-dark:#793418; --primary-soft:#ffe6d5;
+  --green:#9c471f; --mint:#ffe6d5; --palette-balance-from:#a34b26; --palette-balance-to:#7b393b;
+}
+:root[data-palette][data-theme="dark"] {
+  --palette-on-primary:#092b23; --palette-button-hover:var(--primary-dark);
+  --palette-soft-ink:var(--primary-dark); --palette-soft-hover:var(--primary-soft);
+  --palette-button-border:var(--line); --palette-balance-from:#09624d; --palette-balance-to:#164b4a;
+}
+:root[data-palette="ocean"][data-theme="dark"] {
+  --surface:#101f31; --card:#192b40; --paper:#192b40; --primary:#93ccff; --primary-dark:#bfddff;
+  --primary-soft:#223e5d; --green:#93ccff; --mint:#223e5d; --palette-on-primary:#0c2b49;
+  --line:#3a5069; --border:#3a5069; --palette-balance-from:#164f82; --palette-balance-to:#263c66;
+}
+:root[data-palette="violet"][data-theme="dark"] {
+  --surface:#211b2e; --card:#2c253d; --paper:#2c253d; --primary:#d4b5ff; --primary-dark:#e5d2ff;
+  --primary-soft:#45315f; --green:#d4b5ff; --mint:#45315f; --palette-on-primary:#352049;
+  --line:#514461; --border:#514461; --palette-balance-from:#594086; --palette-balance-to:#3e315a;
+}
+:root[data-palette="sunset"][data-theme="dark"] {
+  --surface:#2a1e1b; --card:#372923; --paper:#372923; --primary:#ffbd93; --primary-dark:#ffd5b9;
+  --primary-soft:#57372a; --green:#ffbd93; --mint:#57372a; --palette-on-primary:#482512;
+  --line:#635046; --border:#635046; --palette-balance-from:#79412d; --palette-balance-to:#633747;
+}
+:root[data-palette] :is(.topbar,.bottom-dock,.capture-sheet) { background:var(--palette-bar); }
+:root[data-palette] :is(.btn-primary,.fab) { background:var(--primary); color:var(--palette-on-primary); }
+:root[data-palette] :is(.btn-primary,.fab):is(:hover,:focus-visible,:active) { background:var(--palette-button-hover); color:var(--palette-on-primary); }
+:root[data-palette] :is(.btn-secondary,.tab.active .tab-indicator) { background:var(--primary-soft); color:var(--palette-soft-ink); border-color:var(--palette-button-border); }
+:root[data-palette] .btn-secondary:is(:hover,:focus-visible,:active) { background:var(--primary-soft); color:var(--primary-dark); border-color:var(--primary); }
+:root[data-palette] .balance-card { background:linear-gradient(135deg,var(--palette-balance-from),var(--palette-balance-to)); color:#fff; }
+:root[data-palette] :is(.planning-cell.today,.planning-cell.selected,.planning-day.is-selected,.day-mark-dot.done) { background:var(--primary-soft); color:var(--primary-dark); }
+:root[data-palette] .sheet-option:is(:hover,:focus,:focus-visible,:active) { background:var(--primary-soft); color:var(--text); }
+:root[data-palette] .sheet-option:is(:hover,:focus,:focus-visible,:active) > svg:last-child { color:var(--primary-dark); }
+:root[data-palette][data-theme="dark"] :is(input:not([type="radio"],[type="checkbox"],[type="hidden"]),textarea,select) { background:var(--surface); color:var(--text); border-color:var(--line); }
+:root[data-palette][data-theme="dark"] .habit-exact-form input:focus { border-color:var(--primary); outline-color:var(--primary); }
+:root[data-palette][data-theme="dark"] :is(input,textarea)::selection { background:var(--primary); color:var(--palette-on-primary); }

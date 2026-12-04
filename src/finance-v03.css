@@ -40,4 +40,20 @@
 .finance-category-bars meter::-moz-meter-bar { background:var(--primary-dark,#0f6658); }
 .finance-audit ul { padding-left:18px; margin-bottom:0; font-size:12px; color:var(--muted); line-height:1.8; }
 .finance-account:focus-visible,.finance-text-button:focus-visible { outline:3px solid var(--primary); outline-offset:3px; }
+.finance-account-open { display:grid; gap:8px; width:100%; border:0; padding:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.finance-account-open>span:not(:first-child),.finance-account-open small { color:var(--muted); font-size:12px; line-height:1.5; }
+.finance-account-open b { font-size:25px; font-variant-numeric:tabular-nums; }
+.finance-account-open:focus-visible { outline:3px solid var(--primary); outline-offset:5px; border-radius:6px; }
+.finance-account .btn { min-height:44px; margin-top:5px; }
+.finance-account-balance-fields,.finance-credit-fields { border:0; padding:0; margin:0; min-width:0; display:grid; gap:16px; }
+.finance-account-balance-fields[hidden],.finance-credit-fields[hidden] { display:none; }
+.finance-credit-fields { border:1px solid var(--line); padding:16px; border-radius:15px; }
+.finance-credit-fields legend { font-size:14px; font-weight:700; padding:0 5px; }
+.finance-credit-warning { border:1px solid var(--line); border-radius:9px; padding:9px 11px; color:var(--text)!important; background:var(--primary-soft); font-size:12px; line-height:1.5; }
+.finance-position { display:grid; gap:10px; margin:18px 0 0; }
+.finance-position>div { display:flex; justify-content:space-between; gap:14px; font-size:12px; }
+.finance-position dt { line-height:1.5; }
+.finance-position dd { margin:0; font-weight:700; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; text-align:right; }
+.finance-position>div:last-child { padding-top:10px; border-top:1px solid currentColor; font-size:15px; }
+.finance-position-note { font-size:10px; line-height:1.6; margin:13px 0 0; }
 @media(min-width:620px) { .finance-account-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .lm-money-views.segment>button { flex:1; } .finance-bar-value,.finance-bars time { font-size:11px; } }

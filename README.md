@@ -1,134 +1,121 @@
-# MOVEN
+# MOVEN 0.4.0
 
-## Novedades de la versión 0.3.0
+App personal para organizar dinero, gym, nutrición, hábitos, medicación, notas, recordatorios y calendario. Código editable en VS Code con Vite y Capacitor. Esta entrega se aplica manualmente; no modifica por sí sola tu proyecto de OneDrive.
 
-Dinero permite crear cuentas y consultar sus saldos por moneda. El saldo incluye el importe inicial, ingresos, gastos, ajustes y transferencias; el neto del período muestra ingresos menos gastos. Los ajustes de saldo y las transferencias no se cuentan como ingresos ni gastos. Puedes gestionar categorías y subcategorías; al transferir entre monedas, indicas los dos importes sin conversión automática.
+## Cambios de esta versión
 
-Gym incluye 6 plantillas: Upper, Lower, Push, Pull, Legs y Full Body. Cada plantilla se abre en el editor para cambiar ejercicios y series antes de guardarla. La biblioteca contiene 15 ejercicios con ilustraciones SVG originales y permite registrar ejercicios propios. El historial conserva las sesiones y sus pesos aunque edites una rutina. Las estadísticas muestran sesiones de los últimos 7 días, volumen registrado (kg × repeticiones) y récords con comparaciones cuando existen datos previos.
+- Tarjetas de crédito con deuda o saldo a favor, límite, día de corte y día de pago. Dinero disponible, patrimonio bruto, deuda y dinero neto separados en Dinero, Hoy y widget. Un pago se registra como transferencia y no duplica gastos.
+- Medicación diaria, cada 8 horas, en horas personalizadas, al despertar y dormir o después de las comidas. Cada opción utiliza las horas que introduce el usuario.
+- Tutorial de diez pasos que se puede omitir y volver a abrir desde Configuración → Conoce MOVEN.
+- Paletas Petróleo, Océano, Violeta y Atardecer, combinables con modo claro, oscuro o el del teléfono.
+- Widget grande renovado, con avance de hábitos, mensajes de progreso, deuda separada y accesos a medicación, recordatorios, gym y comidas. El botón de actualizar renueva la vista; las acciones abren su módulo para confirmar el registro en la app.
+- Aviso para registrar el día una vez al día o cada 1–12 horas, dentro de una franja configurable. Los horarios anteriores siguen siendo diarios hasta que el usuario los cambie.
+- Horarios precisos opcionales en Android mediante autorización explícita de Alarmas y recordatorios. Sin ella, los avisos siguen siendo aproximados y pueden retrasarse. No se solicita USE_EXACT_ALARM.
+- Programación nativa verificada con los avisos pendientes del teléfono; diagnóstico de permisos, canales, fabricante y ahorro de batería. Prueba independiente a 2 minutos y accesos a Ajustes. La confirmación de guardado espera a la sincronización nativa; informa si no se pudo comprobar.
+- Menú Añadir y controles de avance legibles al seleccionar, enfocar o pulsar en modo oscuro.
+- Los recordatorios nuevos y los cambios de horario deben quedar en el futuro. Se puede corregir el título de un registro histórico conservando su horario original.
+- Botón Editar o eliminar en cada módulo y confirmaciones que explican los registros asociados.
+- Edición de ejercicios propios con ID estable. Se actualiza el nombre en rutinas vinculadas y se conserva el nombre registrado en sesiones históricas.
+- Restablecimiento de datos y ajustes, con confirmación escrita y posibilidad de exportar primero.
+- Proyecto iOS preparado, con icono MOVEN, idiomas, enlaces internos y privacidad. Necesita un Mac con Xcode para compilar y probar. Consulta README-IOS.md.
 
-Nutrición estima calorías y macros a partir de gramos y 38 alimentos de USDA FoodData Central, disponibles sin conexión. Elige la referencia que corresponda a la preparación: el peso de un alimento crudo y el de uno cocido no son intercambiables. Las comidas y recetas indican su cobertura; cuando faltan referencias o gramos, el total se presenta como parcial. Los alimentos desconocidos no se convierten en cero y los valores manuales se conservan.
+## Abrir y compilar
 
-El objetivo diario puede introducirse manualmente o estimarse con Mifflin–St Jeor, un factor de actividad ajustable (1,4; 1,6; 1,8 o 2) y un déficit de 0–20 %. La estimación es orientativa y solo se ofrece a adultos de 18–100 años, fuera de embarazo y lactancia. Para menores de edad, mayores de 100 años, embarazo o lactancia, utiliza un objetivo manual con orientación profesional. Los objetivos inferiores a 1000 kcal requieren revisión y no se aceptan como metas válidas; esto no limita las calorías que puedes registrar en una comida.
+En PowerShell, dentro de MOVEN:
 
-Hábitos admite objetivos con cantidades y unidades, muestra el avance proporcional y conserva los registros previos. Medicación distingue 8 presentaciones: pastilla, jarabe, crema, inyección, gotas, inhalador, parche y otra. El texto de confirmación cambia según corresponda a una toma, aplicación, inhalación o registro.
+    $env:Path = "C:\Program Files\nodejs;$env:Path"
+    npm.cmd install
+    npm.cmd test
+    .\iniciar.cmd Sincronizar
+    .\iniciar.cmd
 
-Android incluye un widget de resumen 4 × 4 y un acceso rápido 1 × 1. Se añaden desde Configuración o desde el selector de widgets del teléfono. El resumen usa los registros locales y señala cuando los datos nutricionales son parciales. La pantalla de apertura permanece al menos 700 ms y dispone de una salida de respaldo a los 4 segundos.
+Sincronizar compila la web y copia los recursos a Android. El último comando abre la vista previa. Detén esa vista con Ctrl+C. Para ejemplos ficticios usa .\iniciar.cmd Demo; sus datos están separados de tu perfil personal.
 
-Se conservan el tema claro, oscuro o del sistema; el idioma español o inglés; el inicio de semana; las vistas de calendario y los bloques de Hoy configurables. En Configuración → Tus datos puedes exportar e importar respaldos de MOVEN en JSON o Markdown, revisar la vista previa y combinar o reemplazar registros. La copia preventiva permite deshacer la última importación incluso después de reabrir la app.
+Para el APK:
 
-Los avisos locales para recordatorios, medicación y registro diario requieren permiso en Android. Las tomas y el aviso diario se preparan para 90 días y se renuevan al abrir o usar la app, con un máximo de 450 próximos avisos. Android puede retrasar su entrega.
+    .\iniciar.cmd Diagnostico
+    .\iniciar.cmd Android
 
-La validación de esta versión incluye pruebas automatizadas, compilación web y análisis de los XML nativos. La compilación del APK y las pruebas en un dispositivo siguen pendientes porque el SDK Android no está accesible en el entorno de trabajo. Los widgets, avisos y tiempos de apertura deben comprobarse en el teléfono cuando esté disponible.
+Se requieren Node.js 24+, JDK 25 para Gradle, JDK 21 para compilar algunos plugins, Android API 37.0, Build-Tools y Platform-Tools. El proyecto acepta las carpetas SDK android-37 y android-37.0. La variable MOVEN_JDK21 debe apuntar al JDK 21; android/gradle.properties ya indica que Gradle lea esa variable. JAVA_HOME debe seguir apuntando al JDK 25.
 
-La versión Android usa `versionCode 3` y `versionName 0.3.0`. Se conservan el identificador `ec.moven.app` y las claves de datos. Para actualizar tu proyecto manualmente, sigue [ACTUALIZAR-v0.3.txt](ACTUALIZAR-v0.3.txt).
+Para comprobar qué JDK detecta Gradle:
 
-Proyecto editable de MOVEN para VS Code, con vista previa web mediante Vite y proyecto Android mediante Capacitor. La interfaz conserva la base del prototipo de Figma.
+    .\android\gradlew.bat -p .\android -q javaToolchains
 
-## Abrir y ver los cambios
+El APK de desarrollo se guarda en builds/MOVEN-debug.apk. Instálalo como actualización con el mismo identificador ec.moven.app y la misma firma. Conserva la clave de desarrollo. Los cambios de esta versión no requieren desinstalar MOVEN.
 
-Abre `MOVEN.code-workspace` con VS Code. Si las dependencias ya están instaladas, en Windows puedes iniciar la vista previa desde **Terminal → Ejecutar tarea → MOVEN · Vista previa**, hacer doble clic en `iniciar.cmd` o usar este comando en la terminal:
+## Probar las notificaciones
 
-```powershell
-.\iniciar.cmd
-```
+En el teléfono abre Configuración, activa notificaciones y elige recordatorios, medicación o registro del día. Guarda los cambios y concede el permiso cuando se solicite.
 
-El lanzador encuentra Node.js en el equipo y ejecuta las herramientas locales del proyecto sin depender de npm en el PATH. Para abrir los ejemplos, usa `.\iniciar.cmd Demo`. Detén la vista previa con `Ctrl+C` antes de cambiar entre uso personal y demostración. El lanzador no instala programas ni modifica la política de PowerShell.
+Para pedir mayor precisión, activa Usar horarios precisos y pulsa Guardar y revisar horarios precisos. En la pantalla de Android autoriza Alarmas y recordatorios y vuelve a MOVEN. El estado debe confirmar el permiso y los avisos programados. Cambiar este ajuste vuelve a programar las alarmas anteriores.
 
-Si preparas el proyecto en otro equipo:
+Usa Probar aviso en 2 minutos y deja MOVEN en segundo plano con la pantalla bloqueada. Prueba por separado un recordatorio próximo, una medicación y el aviso periódico. La prueba funciona con programación nativa, no con un temporizador JavaScript. También se conserva al navegar o guardar otros registros.
 
-1. Instala Node.js 24 o posterior, que incluye npm.
-2. Abre la carpeta MOVEN en VS Code.
-3. En la terminal de esa carpeta, ejecuta lo siguiente.
+El caso reportado en Honor 600e es distinto: los avisos llegan en segundo plano y dejan de llegar al quitar la app de recientes. Puede intervenir la gestión de inicio o batería del fabricante. En Configuración → Si no llegan con la app cerrada hay instrucciones y un acceso a la información de MOVEN. En Honor busca Inicio de aplicaciones o Batería y revisa la actividad en segundo plano de MOVEN; los nombres varían según la versión de MagicOS. El código no puede garantizar que un fabricante permita esa actividad. Forzar detención cancela el funcionamiento hasta volver a abrir la app.
 
-```sh
-npm install
-npm run dev
-```
+Los avisos se renuevan al usar MOVEN. En Android se priorizan hasta 450; en iPhone esta implementación prepara hasta 63 y reserva una plaza para la prueba. La frecuencia elegida puede llenar ese cupo antes del horizonte de 90 días: el diagnóstico muestra hasta qué fecha se programó realmente.
 
-Abre la dirección que imprima Vite. Los cambios en `src/` se reflejan en la vista previa mientras el servidor está activo. En las herramientas del navegador puedes seleccionar un ancho de 412 px o 360 px para revisar el diseño de teléfono.
+## Editar y eliminar
 
-La aplicación empieza con tus listas vacías y utiliza la fecha local actual. Para revisar los ejemplos del prototipo con datos ficticios, usa `.\iniciar.cmd Demo` o `npm run dev:demo`. La demostración y el uso personal mantienen datos separados.
+En cada módulo pulsa Editar o eliminar. Las confirmaciones muestran el efecto antes de guardar:
 
-## Archivos para editar
+- Medicación: elimina sus horarios y registros de tomas/aplicaciones, y cancela sus próximos avisos al sincronizar.
+- Rutina: elimina también sus sesiones vinculadas; sus datos dejan de contar en las estadísticas.
+- Ejercicio propio: lo quita de la biblioteca. Sus apariciones en rutinas y sesiones conservan nombre, series y pesos como entradas manuales.
+- Categoría: conserva los importes de los movimientos y los reasigna a una categoría general. Elimina los presupuestos que dependían de ella. Una subcategoría conserva la categoría principal de los movimientos.
+- Cuenta: elimina movimientos, ajustes y transferencias vinculadas. Retirar una transferencia puede cambiar el saldo de otra cuenta; se advierte antes de confirmar. Archivar sigue disponible como opción independiente en el editor de la cuenta.
+- Comidas, recetas, hábitos, recordatorios, notas, eventos, sesiones, transferencias y presupuestos: elimina el registro seleccionado y recalcula los resúmenes que lo usan.
 
-- `index.html` carga la aplicación.
-- `src/main.js` coordina Hoy, Módulos, navegación y acciones compartidas.
-- `src/money-notes.js` contiene Dinero, presupuestos y Notas.
-- `src/finance-ledger.js` contiene cuentas, saldos, categorías, ajustes y transferencias.
-- `src/gym-nutrition.js` contiene Gym, sesiones, comidas y recetas.
-- `src/exercise-catalog.js` y `src/exercise-visuals.js` contienen ejercicios, plantillas e ilustraciones propias.
-- `src/nutrition-model.js` calcula estimaciones y objetivos; `src/food-catalog.json` contiene los alimentos y sus enlaces de origen.
-- `src/day-modules.js` contiene Recordatorios y Hábitos.
-- `src/medication-types.js` define las presentaciones e iconos de medicación.
-- `src/planning.js` contiene Medicación y Calendario.
-- Las hojas CSS en `src/` controlan colores, distribución y tamaños.
-- `capacitor.config.json` configura el identificador y el paquete Android.
-- `android/` contiene el proyecto nativo cuando se haya generado.
+Las eliminaciones se guardan antes de cerrar su confirmación. Cancelar o fallar al guardar conserva los registros.
 
-Edita los archivos de `src/` para cambiar la app. `dist/` y los recursos web dentro de `android/` se generan con los comandos de compilación.
+## Restablecer e importar
 
-## Preparar Android
+Configuración → Restablecer toda la app permite exportar una copia antes de borrar. Exige escribir BORRAR (RESET en inglés). Borra los registros del perfil activo, la copia interna para deshacer importaciones, los archivos temporales de exportación dentro de MOVEN y los avisos de MOVEN. Vuelve a datos vacíos y ajustes iniciales. Si no puede cancelar los avisos o guardar el cambio, informa del fallo y conserva los registros. Las copias que guardaste fuera de la app siguen siendo tuyas.
 
-Para compilar el APK necesitas Android Studio 2026.1.4 o posterior, JDK 25 y un Android SDK compatible con Capacitor 9. Desde el SDK Manager de Android Studio instala la plataforma Android API 37, Android SDK Build-Tools y Platform-Tools. Completa las licencias que muestre el instalador y configura `ANDROID_HOME` con la carpeta del SDK. En Windows normalmente está en `%LOCALAPPDATA%\Android\Sdk`. Android Studio incluye el JDK compatible.
+Los respaldos JSON y Markdown con formato interno 1 y 2 siguen siendo válidos, incluidos los exportados por MOVEN 0.3. Conserva el documento completo y su bloque de restauración JSON. El archivo se valida antes de aplicarlo; si está incompleto o no es válido, no se reemplazan los datos.
 
-```sh
-npm run doctor
-npm run android:sync
-npm run android:open
-```
+Para recuperar el contenido completo de la versión 3 en una instalación vacía, selecciona Reemplazar y revisa los conteos antes de confirmar. Combinar conserva los registros y ajustes actuales cuando encuentra el mismo ID, y añade los nuevos. Si completas una tarjeta en la versión 4 y luego vuelves a combinar el respaldo antiguo, sus datos nuevos se conservan. Reemplazar recupera el contenido del archivo, por lo que también restaura los datos antiguos de esa tarjeta. Puedes deshacer la última importación desde la misma pantalla.
 
-Desde la terminal también puedes usar `.\iniciar.cmd Diagnostico`, `.\iniciar.cmd Sincronizar` y `.\iniciar.cmd AbrirAndroid`, respectivamente. Las tareas de VS Code usan este lanzador.
+Una tarjeta antigua conserva su saldo firmado, movimientos, ajustes y pagos. Los nuevos campos se dejan sin completar y la app lo indica; no se inventa un límite ni se vuelve a cargar la deuda. Los horarios antiguos de medicación se convierten en Horas personalizadas manteniendo las mismas horas y el historial de tomas. Los ajustes nuevos reciben valores predeterminados sin cambiar los anteriores.
 
-`doctor` informa de las herramientas encontradas y de las que faltan. `android:sync` compila la versión web y la copia al proyecto Android. `android:open` hace esa misma sincronización y abre el proyecto en Android Studio.
+El almacenamiento personal sigue usando moven-personal-v1; la demostración usa otro perfil. Navegador y teléfono tienen almacenes separados. No hay sincronización automática de datos entre dispositivos.
 
-## Generar el APK
+## Usar tarjetas y horarios
 
-```sh
-npm run android:apk
-```
+En Dinero → Cuentas crea una cuenta de tipo Tarjeta de crédito. Introduce la deuda como un monto positivo con la opción Deuda pendiente; si el banco te debe dinero, elige Saldo a favor. Las compras se registran como gastos en esa tarjeta y aumentan su deuda. Registrar pago de tarjeta abre una transferencia desde la cuenta con la que pagas: baja el dinero de esa cuenta y reduce la deuda sin crear otro gasto. El límite de crédito es informativo y no se suma a tu dinero. Los días de corte y pago se ajustan al último día disponible en meses más cortos; no se calculan intereses, cuotas ni pagos mínimos.
 
-Alternativa: `.\iniciar.cmd Android`, o la tarea **MOVEN · Generar APK** de VS Code.
+En Medicación elige una frecuencia y configura sus horas según las indicaciones que ya tienes. Cada 8 horas utiliza una primera toma con fecha y hora y continúa durante la noche. Las pautas nuevas guardan ese inicio en UTC para conservar el intervalo al cambiar de zona horaria. Los horarios de despertar, dormir y comidas se introducen a mano: la app no detecta cuándo ocurre cada actividad. Después de las comidas permite elegir cuáles y sumar de 0 a 180 minutos sin cruzar la medianoche. La app no calcula ni recomienda dosis.
 
-El comando compila la web, sincroniza Android y ejecuta `assembleDebug` con el Gradle Wrapper del proyecto. El APK de desarrollo queda en `builds/MOVEN-debug.apk`. Puedes transferir ese archivo a tu Android para instalarlo y probarlo. Cada nueva compilación con el mismo identificador y firma de desarrollo permite actualizar la instalación. Conserva tu clave de desarrollo para continuar actualizando esa instalación.
+El widget grande ocupa inicialmente 4 × 5 celdas y adapta su contenido al reducirlo. Sigue las preferencias de color e idioma de MOVEN. Para ver su nuevo tamaño si conservas uno antiguo, quita solo ese widget y vuelve a añadirlo desde Configuración. El widget de + de 1 × 1 sigue disponible.
 
-La primera compilación necesita Internet para que Gradle descargue sus dependencias. El APK incluye los archivos de la aplicación y puede funcionar sin conexión para los registros locales.
+## Validación de esta entrega
 
-La publicación en Google Play y una versión de producción firmada requieren configurar una clave de firma propia y los datos de publicación.
+203 pruebas automatizadas aprobadas; compilación web y sincronización Android correctas. La suite comprueba cálculos de crédito, pagos sin gastos duplicados, frecuencias de medicación, cambios de zona horaria, migraciones, importación y opciones de configuración. Incluye un Markdown ficticio congelado, generado por el exportador original de 0.3, para comprobar todos los módulos y la importación repetida. Se probaron en el navegador a 360 px el tour, el menú oscuro, la paleta Violeta, la creación de tarjetas, la medicación tras comidas y la importación completa de ese Markdown. La tarjeta importada conservó su deuda al completar límite, corte y pago. Sin errores de consola en ese recorrido. iOS tiene seis verificaciones estáticas de plist, proyecto Xcode, privacidad, rutas e icono.
 
-## Comprobar antes de cada cambio
+No se ha confirmado la entrega de avisos en un teléfono Honor, ni se ha compilado el IPA. En este entorno la lectura del SDK de tu cuenta sigue siendo denegada por Windows, por lo que el APK nuevo debe compilarse desde tu terminal y probarse en el teléfono.
 
-```sh
-npm test
-npm run build
-```
+## Archivos principales
 
-Sin npm en el PATH: `.\iniciar.cmd Pruebas` y `.\iniciar.cmd Compilar`. También están disponibles en **Terminal → Ejecutar tarea**.
+- src/main.js: navegación, persistencia e integración.
+- src/notification-schedule.js y notification-controller.js: horarios y coordinación con el sistema.
+- src/native-features.js y android/.../MovenDevicePlugin.java: permisos y diagnóstico del teléfono.
+- src/record-deletion.js y record-actions.js: eliminación por módulo y confirmaciones.
+- src/data-reset.js: restablecimiento del perfil con protección ante fallos.
+- src/settings.js y preferences.js: ajustes, frecuencia y migración.
+- src/tour.js y palettes.css: tutorial y paletas de colores.
+- src/finance-ledger.js: cuentas, crédito y separación de patrimonio y deuda.
+- src/medication-schedule.js: horarios compartidos entre vistas y notificaciones.
+- tests/fixtures/moven-v0.3.0-complete.md: respaldo ficticio generado con el exportador original de 0.3.
+- src/day-modules.js y reminder-validation.js: hábitos y recordatorios.
+- src/gym-nutrition.js, money-notes.js y planning.js: funciones de los demás módulos.
+- README-IOS.md y scripts/ios.mjs: preparación para iPhone.
 
-Después de modificar la interfaz o las funciones, prueba en el navegador la pantalla afectada. Para comprobar ese cambio en el teléfono, vuelve a generar e instalar el APK.
+## Fuentes
 
-## Guardar una versión con Git
-
-Antes de aplicar una actualización, exporta un respaldo JSON desde Configuración → Tus datos y conserva un punto de regreso del código. En la carpeta original del proyecto, revisa los archivos antes de incluirlos en el commit:
-
-```sh
-git status
-git add -A
-git commit -m "Respaldo antes de MOVEN 0.3"
-```
-
-Si todavía no usas Git en esa carpeta, puedes ejecutar `git init` antes de esos pasos. Conserva `.git`, `android/local.properties` y tus claves de firma. La actualización se copia manualmente al proyecto original; no hace falta que una herramienta modifique tu carpeta de OneDrive.
-
-## Datos y funciones del teléfono
-
-En Android, los registros se guardan en el teléfono mediante Capacitor Preferences (SharedPreferences). En la vista previa web se utiliza el almacenamiento local del navegador. La app instalada y el navegador mantienen registros separados; tampoco se sincronizan entre dispositivos. Borrar los datos o desinstalar la app elimina sus registros locales. Usa datos ficticios durante las pruebas de la demostración.
-
-Medicación y Recordatorios programan avisos locales cuando están activados y Android ha concedido el permiso. Configuración muestra su estado. El navegador permite configurar y probar las pantallas; la entrega de avisos y el widget se comprueban en el APK instalado.
-
-## Referencias de desarrollo
-
-- [Capacitor para Android](https://capacitorjs.com/docs/android)
-- [Preparación del entorno de Capacitor](https://capacitorjs.com/docs/getting-started/environment-setup)
-- [USDA FoodData Central](https://fdc.nal.usda.gov/) — cada entrada de `src/food-catalog.json` enlaza su ficha.
-- [Mifflin–St Jeor, publicación original en PubMed](https://pubmed.ncbi.nlm.nih.gov/2305711/)
-- [NIDDK Body Weight Planner](https://www.niddk.nih.gov/bwp) — referencia sobre límites y uso del planificador; los factores de actividad de MOVEN son ajustables.
-- [Prototipo de MOVEN en Figma](https://www.figma.com/make/eVjmPt6q4GAWBN7HXdqk1H)
+- https://capacitorjs.com/docs/apis/local-notifications
+- https://developer.android.com/develop/background-work/services/alarms
+- https://capacitorjs.com/docs/ios
+- https://capacitorjs.com/docs/getting-started/environment-setup
+- https://docs.gradle.org/current/userguide/toolchains.html
+- https://developer.android.com/develop/ui/views/appwidgets/overview

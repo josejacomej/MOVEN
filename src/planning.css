@@ -254,6 +254,13 @@
   accent-color: var(--primary);
 }
 
+.medication-meal-times { display: grid; gap: 12px; }
+.medication-meal { min-width: 0; border: 1px solid var(--border); border-radius: 16px; padding: 12px; }
+.medication-meal legend { padding-inline: 6px; }
+.medication-meal .planning-checkbox { display: flex; align-items: center; gap: 8px; }
+.medication-schedule-preview { margin: 0; padding: 12px; border-radius: 12px; background: var(--primary-soft); color: var(--text); font-size: .85rem; line-height: 1.5; overflow-wrap: anywhere; }
+[data-medication-frequency-fields][hidden] { display: none; }
+
 @media (max-width: 390px) {
   .planning-calendar {
     padding-inline: 7px;

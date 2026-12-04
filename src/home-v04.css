@@ -1,0 +1,4 @@
+.home-financial-position { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; padding:16px 0; margin:4px 0 8px; border-block:1px solid #ffffff40; text-align:left; }
+.home-financial-position>span { display:grid; gap:7px; font-size:10px; line-height:1.4; opacity:.96; }
+.home-financial-position strong { display:block; font-size:14px; font-weight:650; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+@media (max-width:380px) { .home-financial-position { gap:6px; } .home-financial-position strong { font-size:12px; } }

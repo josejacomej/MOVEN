@@ -1,10 +1,13 @@
 import { normalizeMedicationType, medicationPresentation } from './medication-types.js';
+import { medicationOccurrencesForDay } from './medication-schedule.js';
 
 // Local wall-clock dates deliberately avoid UTC day boundaries.
 export const NOTIFICATION_OWNER = 'moven-v1';
 export const NOTIFICATION_HORIZON_DAYS = 90;
 export const NOTIFICATION_ID_MIN = 1000000000;
 const MAX_NOTIFICATIONS = 450;
+export const TEST_NOTIFICATION_ID = 1999999999;
+export const IOS_NOTIFICATION_LIMIT = 63;
 
 export const dayISO = date => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
 
@@ -19,8 +22,10 @@ export function localScheduleDate(day, time) {
 function idFor(key, used) {
   let value = 2166136261;
   for (const char of key) value = Math.imul(value ^ char.charCodeAt(0), 16777619) >>> 0;
-  let id = NOTIFICATION_ID_MIN + value % 1000000000;
-  while (used.has(id)) id = NOTIFICATION_ID_MIN + (id + 1 - NOTIFICATION_ID_MIN) % 1000000000;
+  // Keep the last 100 ids free for diagnostic notifications.
+  const range = 999999900;
+  let id = NOTIFICATION_ID_MIN + value % range;
+  while (used.has(id)) id = NOTIFICATION_ID_MIN + (id + 1 - NOTIFICATION_ID_MIN) % range;
   used.add(id);
   return id;
 }
@@ -39,21 +44,36 @@ export function activeMedicationSchedule(record, day) {
     .sort((a, b) => a.start.localeCompare(b.start)).at(-1) ?? null;
 }
 
+export function captureNotificationTimes(preferences = {}) {
+  if (preferences.captureMode !== 'interval') return /^([01]\d|2[0-3]):[0-5]\d$/.test(preferences.captureTime ?? '') ? [preferences.captureTime] : [];
+  const every = Number(preferences.captureEveryHours);
+  const valid = value => /^([01]\d|2[0-3]):[0-5]\d$/.test(value ?? '');
+  if (!Number.isInteger(every) || every < 1 || every > 12 || !valid(preferences.captureStart) || !valid(preferences.captureEnd)) return [];
+  const minutes = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+  const start = minutes(preferences.captureStart), end = minutes(preferences.captureEnd);
+  if (end <= start) return [];
+  const times = [];
+  for (let minute = start; minute <= end; minute += every * 60) times.push(`${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`);
+  return times;
+}
+
 export function buildNotificationPlan(state, settings, now = new Date(), options = {}) {
   const notifications = [];
-  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (options.horizonDays ?? NOTIFICATION_HORIZON_DAYS), 12);
+  const platform = options.platform === 'ios' ? 'ios' : 'android';
+  const horizonDays = Number.isInteger(options.horizonDays) ? Math.max(0, Math.min(NOTIFICATION_HORIZON_DAYS, options.horizonDays)) : NOTIFICATION_HORIZON_DAYS;
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + horizonDays, 12);
   const until = dayISO(end);
   const preferences = settings?.notifications ?? {};
   // Permission is an explicit input; saved preference never implies OS permission.
   if (!preferences.enabled || options.permission !== 'granted' || !Number.isFinite(now.valueOf())) return { notifications, until, truncated: false };
   const en = settings.language === 'en';
   const candidates = [];
-  const add = (kind, key, day, time, title, body, route, extra = {}, smallIcon = 'ic_stat_moven') => {
-    const at = localScheduleDate(day, time);
-    if (!at || at <= now) return;
-    candidates.push({ title, body, channelId: `moven-${kind}`, schedule: { at, allowWhileIdle: true },
-      // Capacitor 9 defaults to asking for exact-alarm access. MOVEN never asks for that privilege.
-      isExactNotification: false, isExactMandatory: false, smallIcon,
+  const exact = platform === 'android' && preferences.exactEnabled === true && options.exactPermission === 'granted';
+  const add = (kind, key, day, time, title, body, route, extra = {}, smallIcon = 'ic_stat_moven', instant = null) => {
+    const at = instant instanceof Date ? instant : localScheduleDate(day, time);
+    if (!at || !Number.isFinite(at.valueOf()) || at <= now) return;
+    candidates.push({ title, body, schedule: platform === 'android' ? { at, allowWhileIdle: true } : { at },
+      ...(platform === 'android' ? { channelId: `moven-${kind}`, isExactNotification: exact, isExactMandatory: false, smallIcon } : { threadIdentifier: `moven-${kind}` }),
       extra: { owner: NOTIFICATION_OWNER, kind, key, route, date: day, time, ...extra } });
   };
   if (preferences.reminders !== false) {
@@ -63,7 +83,7 @@ export function buildNotificationPlan(state, settings, now = new Date(), options
         en ? 'Open MOVEN to review your reminder.' : 'Abre MOVEN para revisar tu recordatorio.', 'reminders', { recordId: record.id });
     }
   }
-  for (let offset = 0; offset < (options.horizonDays ?? NOTIFICATION_HORIZON_DAYS); offset++) {
+  for (let offset = 0; offset < horizonDays; offset++) {
     const day = dayISO(new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, 12));
     if (preferences.medication !== false) for (const record of state.medication ?? []) {
       const schedule = activeMedicationSchedule(record, day);
@@ -71,27 +91,29 @@ export function buildNotificationPlan(state, settings, now = new Date(), options
       const medicationType = normalizeMedicationType(schedule.medicationType);
       const presentation = medicationPresentation(medicationType, en ? 'en' : 'es');
       const occurrence = presentation.occurrence.toLowerCase();
-      for (const time of new Set(schedule.times ?? [])) {
+      for (const { time, context, at } of medicationOccurrencesForDay(schedule, day, en ? 'en' : 'es')) {
         const key = [record.id, day, time].join('|');
         const status = state.medicationLog?.[key];
         if (status && status !== 'pending') continue;
         add('medication', key, day, time, schedule.name || (en ? 'Medication' : 'Medicación'),
-          [presentation.label, schedule.dose, en ? `Review and record this ${occurrence} in MOVEN.` : `Revisa y registra ${medicationType === 'other' ? 'este' : 'esta'} ${occurrence} en MOVEN.`].filter(Boolean).join(' · '),
-          'medication', { recordId: record.id, medicationType }, `ic_medication_${medicationType}`);
+          [presentation.label, context, schedule.dose, en ? `Review and record this ${occurrence} in MOVEN.` : `Revisa y registra ${medicationType === 'other' ? 'este' : 'esta'} ${occurrence} en MOVEN.`].filter(Boolean).join(' · '),
+          'medication', { recordId: record.id, medicationType }, `ic_medication_${medicationType}`, at);
       }
     }
-    if (preferences.capture) add('capture', `capture|${day}`, day, preferences.captureTime, en ? 'Record your day' : 'Registra tu día',
-      en ? 'Take a moment to save a movement, habit or note.' : 'Tómate un momento para guardar un movimiento, hábito o nota.', 'capture');
+    if (preferences.capture) for (const time of captureNotificationTimes(preferences)) add('capture', `capture|${day}|${time}`, day, time, en ? 'Record your day' : 'Registra tu día',
+      en ? 'Take a moment to save a transaction, habit or note.' : 'Tómate un momento para guardar un movimiento, hábito o nota.', 'capture');
   }
   candidates.sort((a, b) => a.schedule.at - b.schedule.at || a.extra.key.localeCompare(b.extra.key));
   const used = new Set();
-  const maximum = options.maximum ?? MAX_NOTIFICATIONS;
+  const platformLimit = platform === 'ios' ? IOS_NOTIFICATION_LIMIT : MAX_NOTIFICATIONS;
+  const maximum = Number.isInteger(options.maximum) ? Math.max(0, Math.min(platformLimit, options.maximum)) : platformLimit;
   for (const notification of candidates.slice(0, maximum)) {
     // Content and epoch are part of the identity so edits and time-zone changes replace old alarms.
-    notification.id = idFor(JSON.stringify([notification.extra.kind, notification.extra.key, notification.schedule.at.valueOf(), notification.title, notification.body]), used);
+    notification.id = idFor(JSON.stringify([notification.extra.kind, notification.extra.key, notification.schedule.at.valueOf(), notification.title, notification.body, notification.isExactNotification ?? null]), used);
     notifications.push(notification);
   }
-  return { notifications, until, truncated: candidates.length > maximum };
+  const truncated = candidates.length > maximum;
+  return { notifications, until: truncated ? notifications.at(-1)?.extra.date ?? dayISO(now) : until, horizonUntil: until, scheduledThrough: notifications.at(-1)?.schedule.at.toISOString() ?? '', truncated, maximum, platform };
 }
 
 export function shouldDismissDelivered(notification, state, settings) {
@@ -109,6 +131,6 @@ export function deepLinkDestination(value) {
     const url = new URL(value);
     if (url.protocol !== 'moven:' || url.hostname !== 'app') return null;
     const route = url.pathname.replace(/^\/+|\/+$/g, '');
-    return ['today', 'money', 'habits', 'capture'].includes(route) ? route : null;
+    return ['today', 'money', 'habits', 'capture', 'medication', 'gym', 'nutrition', 'reminders'].includes(route) ? route : null;
   } catch { return null; }
 }

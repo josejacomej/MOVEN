@@ -182,7 +182,9 @@ export function registerMoneyNotes(app) {
             <div><div class="lm-money-stat-label">${icon('arrow-down-left', 16)} ${t('Ingresos', 'Income')}</div><div class="lm-money-stat-value">${esc(app.currency(income, currency))}</div></div>
             <div><div class="lm-money-stat-label">${icon('arrow-up-right', 16)} ${t('Gastos', 'Expenses')}</div><div class="lm-money-stat-value">${esc(app.currency(expenses, currency))}</div></div>
           </div>
-          <div class="finance-current-balance"><span>${t('Saldo actual de cuentas', 'Current account balance')}</span><strong>${esc(app.currency(snapshot.accountBalance, currency))}</strong><small>${t('Incluye saldo inicial y ajustes de todas las fechas', 'Includes opening balances and adjustments from all dates')}</small></div>
+          <div class="finance-current-balance"><span>${t('Dinero disponible', 'Available money')}</span><strong>${esc(app.currency(snapshot.cashCents, currency))}</strong><small>${t('Saldo de efectivo, bancos y otras cuentas. La deuda de tarjetas se muestra aparte.', 'Cash, bank and other account balances. Card debt is shown separately.')}</small></div>
+          <dl class="finance-position"><div><dt>${t('Patrimonio bruto', 'Total assets')}</dt><dd>${esc(app.currency(snapshot.assetsCents, currency))}</dd></div><div><dt>${t('Deuda', 'Debt')}</dt><dd>${esc(app.currency(snapshot.debtCents, currency))}</dd></div><div><dt>${t('Dinero neto', 'Net money')}</dt><dd>${esc(app.currency(snapshot.netCents, currency))}</dd></div></dl>
+          <p class="finance-position-note">${t('Dinero neto = patrimonio bruto − deuda. El crédito disponible de una tarjeta no se suma a tu patrimonio. Son saldos actuales de todas las fechas.', 'Net money = total assets − debt. Available card credit is not added to your assets. These are current balances from all dates.')}</p>
         </section>
         <div class="lm-wide-action">${addButton(t('Registrar movimiento', 'Add transaction'), 'movement-new', { month, currency })}</div>
         <section aria-label="${t('Movimientos', 'Transactions')}">

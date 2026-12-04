@@ -1,4 +1,5 @@
 import { ensureHabitState, habitStatus, setHabitProgress, incrementHabit, habitWeekStats } from './habit-progress.js';
+import { minimumReminderMoment, reminderFormBounds, validateReminderSchedule } from './reminder-validation.js';
 
 const clockTime = '10:30';
 
@@ -91,22 +92,29 @@ export function registerDayModules(app) {
   }
 
   function reminderForm(reminder) {
-    const date = reminder?.date ?? app.today;
-    const time = reminder?.time ?? '17:00';
+    const now = app.now ?? `${app.today}T${clockTime}`;
+    const minimum = minimumReminderMoment(now);
+    const defaultMoment = `${app.today}T17:00` > now ? { date: app.today, time: '17:00' } : minimum;
+    const date = reminder?.date ?? defaultMoment?.date ?? app.today;
+    const time = reminder?.time ?? defaultMoment?.time ?? '17:00';
+    const bounds = reminderFormBounds({ date, time, now, original: reminder });
+    const historical = reminder && `${date}T${time}` <= now;
 
     return app.page({
       title: reminder ? t('Editar recordatorio', 'Edit reminder') : t('Nuevo recordatorio', 'New reminder'),
       back: true,
-      body: `<form class="card day-form" data-form="save-reminder">
+      body: `<form class="card day-form" data-form="save-reminder" data-reminder-form${reminder ? ` data-original-date="${esc(reminder.date)}" data-original-time="${esc(reminder.time)}"` : ''}>
         ${reminder ? `<input type="hidden" name="id" value="${esc(reminder.id)}">` : ''}
         <div class="form-grid">
           <label class="field"><span>${t('Título', 'Title')}</span><input name="title" required maxlength="100" placeholder="${t('Ej. Pagar internet', 'E.g. Pay internet bill')}" value="${esc(reminder?.title ?? '')}"></label>
           <div class="day-schedule">
-            <label class="field"><span>${t('Fecha', 'Date')}</span><input type="date" name="date" required value="${esc(date)}"></label>
-            <label class="field"><span>${t('Hora', 'Time')}</span><input type="time" name="time" required value="${esc(time)}"></label>
+            <label class="field"><span>${t('Fecha', 'Date')}</span><input type="date" name="date" required min="${esc(bounds.dateMin)}" value="${esc(date)}"></label>
+            <label class="field"><span>${t('Hora', 'Time')}</span><input type="time" name="time" required step="60"${bounds.timeMin ? ` min="${esc(bounds.timeMin)}"` : ''} value="${esc(time)}"></label>
           </div>
+          <p class="row-meta">${historical ? t('Puedes corregir el título conservando la fecha original. Para cambiar el horario, elige una fecha y hora futuras.', 'You can correct the title while keeping the original date. To change the schedule, choose a future date and time.') : t('Elige una fecha y hora posteriores al momento actual.', 'Choose a date and time later than now.')}</p>
         </div>
         ${formActions()}
+        ${reminder ? `<button type="button" class="btn btn-danger day-delete" data-action="delete-reminder" data-id="${esc(reminder.id)}">${icon('trash', 17)} ${t('Eliminar recordatorio', 'Delete reminder')}</button>` : ''}
       </form>`,
     });
   }
@@ -122,8 +130,8 @@ export function registerDayModules(app) {
     });
   });
 
-  app.form('save-reminder', (data) => {
-    const title = data.get('title').trim();
+  app.form('save-reminder', (data, form) => {
+    const title = String(data.get('title') ?? '').trim();
     if (!title) {
       app.toast(t('Escribe un título.', 'Enter a title.'));
       return;
@@ -134,6 +142,20 @@ export function registerDayModules(app) {
     const time = data.get('time');
     const reminders = app.state.reminders;
     const reminder = reminders.find((item) => item.id === id);
+    if (id && !reminder) return;
+    const validation = validateReminderSchedule({ date, time, now: app.now ?? `${app.today}T${clockTime}`, original: reminder });
+    if (!validation.valid) {
+      const message = validation.reason === 'date' ? t('Elige una fecha válida.', 'Choose a valid date.')
+        : validation.reason === 'time' ? t('Elige una hora válida.', 'Choose a valid time.')
+        : validation.reason === 'clock' ? t('No se pudo comprobar la hora. Vuelve a abrir el recordatorio.', 'Could not check the time. Reopen the reminder.')
+        : t('El recordatorio debe tener una fecha y hora futuras.', 'The reminder must have a future date and time.');
+      const input = validation.reason === 'date' ? form?.elements?.date : form?.elements?.time;
+      input?.setCustomValidity?.(message);
+      input?.reportValidity?.();
+      input?.focus?.();
+      app.toast(message);
+      return;
+    }
     if (reminder) {
       Object.assign(reminder, { title, date, time });
     } else {
@@ -144,6 +166,39 @@ export function registerDayModules(app) {
   });
 
   app.action('cancel-day-form', () => app.back());
+
+  app.action('delete-reminder', async ({ id }) => {
+    const reminder = app.state.reminders.find(item => item.id === id);
+    if (!reminder || !app.confirmDeletion || !app.commitState) return false;
+    return app.confirmDeletion({
+      title: t('Eliminar recordatorio', 'Delete reminder'),
+      description: t(`Se eliminará «${reminder.title}» y se cancelarán sus avisos pendientes.`, `“${reminder.title}” will be deleted and its pending alerts will be cancelled.`),
+      onConfirm: async () => {
+        const ok = await app.commitState({ ...app.state, reminders: app.state.reminders.filter(item => item.id !== id) }, t('Recordatorio eliminado', 'Reminder deleted'));
+        if (ok) app.go('reminders', {}, { replace: true });
+        return ok;
+      },
+    });
+  });
+
+  if (typeof document !== 'undefined') {
+    const updateReminderBounds = ({ target }) => {
+      const form = target.closest?.('[data-reminder-form]');
+      if (!form) return;
+      const date = form.elements.date;
+      const time = form.elements.time;
+      date.setCustomValidity('');
+      time.setCustomValidity('');
+      const original = form.dataset.originalDate ? { date: form.dataset.originalDate, time: form.dataset.originalTime } : null;
+      const bounds = reminderFormBounds({ date: date.value, time: time.value, now: app.now ?? `${app.today}T${clockTime}`, original });
+      date.min = bounds.dateMin;
+      if (bounds.timeMin) time.min = bounds.timeMin;
+      else time.removeAttribute('min');
+    };
+    document.addEventListener('input', updateReminderBounds);
+    document.addEventListener('change', updateReminderBounds);
+    document.addEventListener('focusin', updateReminderBounds);
+  }
 
   app.action('complete-reminder', ({ id }) => {
     const reminder = app.state.reminders.find((item) => item.id === id);
@@ -225,6 +280,7 @@ export function registerDayModules(app) {
           <label class="field"><span>${t('Cantidad de cada registro rápido', 'Amount for each quick log')}</span><input name="step" type="number" min="0.000001" step="any" inputmode="decimal" required value="${habit?.step ?? 1}"><small>${t('Ejemplo: objetivo 2 L y avance rápido de 0,25 L.', 'Example: a 2 L goal and a 0.25 L quick step.')}</small></label>
           ${habit ? `<p class="habit-edit-note">${t('El objetivo se actualiza para hoy y los próximos días. Tus registros anteriores conservan su objetivo y unidad.', 'The goal updates for today and future days. Earlier logs keep their goal and unit.')}</p><label class="planning-checkbox habit-unit-reset" data-habit-unit-reset hidden><input type="checkbox" name="resetUnit"><span>${t('Al cambiar la unidad, el avance de hoy empezará en 0. Confirmo este cambio.', 'Changing units starts today’s progress at 0. I confirm this change.')}</span></label><input type="hidden" name="originalUnit" value="${esc(habit.unit)}">` : ''}
         </div>${formActions()}
+        ${habit ? `<button type="button" class="btn btn-danger day-delete" data-action="delete-habit" data-id="${esc(habit.id)}">${icon('trash', 17)} ${t('Eliminar hábito', 'Delete habit')}</button>` : ''}
       </form>`,
     });
   }
@@ -233,6 +289,20 @@ export function registerDayModules(app) {
   app.register('habit-edit', ({ id }) => {
     const habit = app.state.habits.find((item) => item.id === id);
     return habit ? habitForm(habit) : app.page({ title: t('Hábito no disponible', 'Habit unavailable'), back: true, body: app.empty('repeat', t('Hábito no disponible', 'Habit unavailable'), t('Vuelve a Hábitos para ver tus registros.', 'Return to Habits to see your logs.')) });
+  });
+
+  app.action('delete-habit', async ({ id }) => {
+    const habit = app.state.habits.find(item => item.id === id);
+    if (!habit || !app.confirmDeletion || !app.commitState) return false;
+    return app.confirmDeletion({
+      title: t('Eliminar hábito', 'Delete habit'),
+      description: t(`Se eliminará «${habit.title}» junto con sus avances e historial.`, `“${habit.title}” will be deleted along with its progress and history.`),
+      onConfirm: async () => {
+        const ok = await app.commitState({ ...app.state, habits: app.state.habits.filter(item => item.id !== id) }, t('Hábito eliminado', 'Habit deleted'));
+        if (ok) app.go('habits', {}, { replace: true });
+        return ok;
+      },
+    });
   });
 
   if (typeof document !== 'undefined') document.addEventListener('input', ({ target }) => {

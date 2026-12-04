@@ -1,0 +1,24 @@
+Tag: v0.4.0
+Título: MOVEN 0.4 — Más control de tu dinero y de tu día
+
+MOVEN suma tarjetas de crédito con límite, corte y fecha de pago. Ahora puedes
+ver tu dinero disponible, patrimonio, deuda y dinero neto por separado, y
+registrar un pago de tarjeta sin que vuelva a contar como gasto.
+
+La medicación incluye horarios diarios, cada 8 horas, personalizados, al
+despertar y dormir o después de las comidas. También llegan un tutorial,
+cuatro paletas de colores y un widget grande con avance y accesos a los módulos.
+
+Esta versión añade avisos de registro programables, diagnóstico de
+notificaciones, gestión para editar o eliminar registros y restablecimiento
+completo. Corrige el contraste del menú en modo oscuro y evita crear
+recordatorios nuevos con horarios pasados.
+
+Los respaldos JSON y Markdown de la versión 3 siguen siendo compatibles.
+Las tarjetas antiguas conservan saldos e historial y señalan los campos nuevos
+que falten. Se incluye el proyecto para preparar la app en iPhone desde un Mac.
+
+Para actualizar Android, instala el APK sobre la versión anterior con la misma
+firma. Exporta antes una copia de tus datos. Revisa los permisos de avisos y
+prueba su entrega en tu teléfono; las restricciones de batería del fabricante
+pueden afectar la recepción al quitar MOVEN de recientes.

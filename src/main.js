@@ -22,6 +22,13 @@ import './gym-nutrition-v03.css';
 import './habits-med-v03.css';
 import './progress.css';
 import { finishSplash } from './startup.js';
+import { createDataReset } from './data-reset.js';
+import { registerRecordActions } from './record-actions.js';
+import './record-actions.css';
+import { registerTour } from './tour.js';
+import './palettes.css';
+import './tour.css';
+import './home-v04.css';
 
 const icons = {
   home: '<path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 21v-7h6v7"/>',
@@ -103,6 +110,7 @@ function t(es, en) { return translateUI(app.settings.language, es, en); }
 function applySettings() {
   const theme = resolveTheme(app.settings, deviceTheme.matches);
   document.documentElement.dataset.theme = theme;
+  document.documentElement.dataset.palette = app.settings.palette;
   document.documentElement.lang = app.settings.language;
   document.title = 'MOVEN';
   app.applyNativeAppearance?.(theme);
@@ -129,6 +137,7 @@ function go(name, params = {}, options = {}) {
 }
 function back() {
   const dialog = document.querySelector('dialog[open]');
+  if (app.dataResetInProgress || dialog?.dataset.busy === 'true') return;
   const destination = backDestination({ dialogOpen: !!dialog, depth: stack.length, native: Capacitor.isNativePlatform() });
   if (destination === 'dialog') return dialog.close();
   if (destination === 'previous') {
@@ -152,14 +161,18 @@ function showSaveWarning(message, retry = true) {
   saveWarning.innerHTML = `<span>${escape(message)}</span><button type="button" class="btn btn-secondary" data-action="${retry ? 'retry-save' : 'reload-data'}">${retry ? t('Reintentar', 'Retry') : t('Recargar', 'Reload')}</button>`;
 }
 async function save(message) {
+  if (app.dataResetInProgress) return false;
   const revision = ++saveRevision;
   try {
     app.state.settings = normalizeSettings(app.state.settings);
     app.refreshNutritionSnapshots?.();
     await storage.save(app.state);
-    if (revision === saveRevision) { saveWarning.hidden = true; toast(message); }
     applySettings();
-    app.syncNativeFeatures?.().catch(() => {});
+    const nativeStatus = await app.syncNativeFeatures?.().catch(() => ({error:true}));
+    if (revision === saveRevision) {
+      saveWarning.hidden = true;
+      toast(nativeStatus?.error ? t('Registro guardado. Revisa el estado de los avisos en Configuración.', 'Record saved. Check notification status in Settings.') : message);
+    }
     return true;
   } catch {
     showSaveWarning(storage.canSave
@@ -169,6 +182,7 @@ async function save(message) {
   }
 }
 async function commitState(next, message) {
+  if (app.dataResetInProgress) return false;
   try {
     const snapshot = structuredClone(next);
     app.refreshNutritionSnapshots?.(snapshot);
@@ -178,8 +192,8 @@ async function commitState(next, message) {
     applySettings();
     saveWarning.hidden = true;
     render();
-    toast(message);
-    app.syncNativeFeatures?.().catch(() => {});
+    const nativeStatus = await app.syncNativeFeatures?.().catch(() => ({error:true}));
+    toast(nativeStatus?.error ? t('Cambio guardado. Revisa el estado de los avisos en Configuración.', 'Change saved. Check notification status in Settings.') : message);
     return true;
   } catch {
     toast(t('No se pudo guardar el cambio. Tus registros actuales se conservan.', 'The change could not be saved. Your current records have been kept.'));
@@ -213,7 +227,7 @@ function page({ title, subtitle, eyebrow, actions: pageActions, body, back: show
   return `<div class="page"><header class="page-heading">
     <div>${eyebrow ? `<p class="eyebrow">${escape(eyebrow)}</p>` : ''}<h1>${escape(title)}</h1>
       ${subtitle ? `<p class="page-subtitle">${escape(subtitle)}</p>` : ''}</div>${pageActions ? `<div class="page-actions">${pageActions}</div>` : ''}
-    </header>${body}</div>`;
+    </header>${app.recordToolbar?.(stack.at(-1)) ?? ''}${body}${app.recordFooter?.(stack.at(-1)) ?? ''}</div>`;
 }
 function heading(title, detail = '', action = '') {
   return `<header class="section-heading"><div><h2>${escape(title)}</h2>${detail ? `<p>${escape(detail)}</p>` : ''}</div>${action}</header>`;
@@ -248,6 +262,7 @@ registerPlanning(app);
 registerProgress(app);
 registerHomeActions(app);
 registerSettings(app);
+registerTour(app);
 applySettings();
 
 app.backupBeforeImport = async state => {
@@ -263,6 +278,33 @@ app.restoreImportBackup = async () => {
   return commitState(validateState(envelope.state), t('Copia anterior restaurada', 'Previous backup restored'));
 };
 registerDataTransfer(app);
+registerRecordActions(app);
+
+const dataReset = createDataReset({
+  storage, preferences: Preferences, backupKey: importBackupKey,
+  makeState: () => validateState(emptyState()),
+  clearNotifications: () => app.clearNativeNotifications?.() ?? Promise.resolve(true),
+  clearExportCache: () => app.clearExportCache?.() ?? Promise.resolve(),
+  setBusy: value => { app.dataResetInProgress = value; },
+  resync: () => app.syncNativeFeatures?.(),
+});
+app.resetAllData = async () => {
+  saveRevision += 1;
+  const result = await dataReset.execute();
+  if (result.ok) {
+    app.state = result.state;
+    app.progressTab = undefined;
+    if (capture.open) capture.close();
+    stack.splice(0, stack.length, { name: 'today', params: {}, tab: 'today' });
+    applySettings();
+    saveWarning.hidden = true;
+  } else if (!result.backupRestored) {
+    app.toast(t('Tus registros se conservan, pero no se pudo recuperar la copia para deshacer la importación.', 'Your records were kept, but the import undo backup could not be restored.'));
+  }
+  await dataReset.finish();
+  if (result.ok) window.setTimeout(() => window.location.reload(), 0);
+  return result.ok;
+};
 deviceTheme.addEventListener('change', applySettings);
 
 const moduleMeta = [
@@ -343,6 +385,7 @@ capture.addEventListener('click', event => {
 document.addEventListener('click', event => {
   const button = event.target.closest('[data-action], [data-route]');
   if (!button || button.disabled) return;
+  if (app.dataResetInProgress) { event.preventDefault(); return; }
   if (button.dataset.route) {
     event.preventDefault();
     go(button.dataset.route, JSON.parse(button.dataset.params ?? '{}'), { tab: button.hasAttribute('data-tab') });
@@ -366,6 +409,7 @@ document.addEventListener('submit', event => {
   const handler = forms.get(form.dataset.form);
   if (!handler) return;
   event.preventDefault();
+  if (app.dataResetInProgress) return;
   refreshClock(false);
   handler(new FormData(form, event.submitter), form, event);
 });
@@ -389,7 +433,9 @@ if (Capacitor.isNativePlatform()) {
 registerNativeFeatures(app);
 applySettings();
 render();
-finishSplash();
+void finishSplash().then(() => {
+  if (storage.canSave && stack.at(-1).name === 'today' && !document.querySelector('dialog[open]')) app.maybeStartTour();
+});
 // Persist idempotent migrations before the native widget reads Preferences.
 if (storage.canSave) {
   void storage.save(app.state).then(() => app.syncNativeFeatures()).catch(() => {

@@ -295,7 +295,8 @@ test('una nota guardada aparece en la lista y puede encontrarse por etiqueta o t
 
 test('completar un recordatorio y marcar o desmarcar un hábito actualiza sus listas', () => {
   const h = harness();
-  h.submit('save-reminder', { title: 'Pagar internet', date: '2026-12-01', time: '18:00' });
+  h.submit('save-reminder', { title: 'Pagar internet', date: today, time: '11:00' });
+  h.app.now = `${today}T11:01`;
   const reminder = h.app.state.reminders[0];
   assert.equal(reminderStatus(reminder, h.app.now), 'overdue');
   assert.match(h.render('reminders'), /Vencidos/);

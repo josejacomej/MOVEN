@@ -1,4 +1,5 @@
 import { medicationTypes, normalizeMedicationType, medicationIcon, medicationPresentation } from './medication-types.js';
+import { MEDICATION_FREQUENCIES, MEDICATION_MEALS, createMedicationTiming, anchorMedicationTiming, normalizeMedicationSchedule, medicationOccurrencesForDay, medicationFrequencyLabel } from './medication-schedule.js';
 
 const doseKey = (id, date, time) => [id, date, time].join('|');
 const midnight = (date) => new Date(`${date}T00:00:00Z`);
@@ -39,12 +40,16 @@ export function sortCalendarEntries(entries, sort = 'time', locale = 'es-EC') {
 }
 
 export function scheduleForDay(medication, day) {
-  return medication.schedules.findLast((schedule) => schedule.start <= day);
+  if (!medication || medication.archived || medication.deleted || medication.cancelled || medication.canceled || medication.completed) return undefined;
+  return medication.schedules.findLast((schedule) => schedule.start <= day && (!schedule.end || schedule.end >= day));
 }
 
 export function ensureMedicationState(state) {
   for (const medication of state.medication ?? []) {
-    for (const schedule of medication.schedules ?? []) schedule.medicationType = normalizeMedicationType(schedule.medicationType);
+    for (const schedule of medication.schedules ?? []) {
+      schedule.medicationType = normalizeMedicationType(schedule.medicationType);
+      normalizeMedicationSchedule(schedule);
+    }
   }
   return state;
 }
@@ -52,8 +57,8 @@ export function ensureMedicationState(state) {
 export function medicationDoseList(state, day, locale = 'es-EC') {
   return (state.medication ?? []).flatMap((medication) => {
     const schedule = scheduleForDay(medication, day);
-    return schedule ? schedule.times.map((time) => ({
-      id: medication.id, name: schedule.name, dose: schedule.dose, medicationType: normalizeMedicationType(schedule.medicationType), time, date: day,
+    return schedule ? medicationOccurrencesForDay(schedule, day, locale).map(({ time, context }) => ({
+      id: medication.id, name: schedule.name, dose: schedule.dose, medicationType: normalizeMedicationType(schedule.medicationType), time, context, date: day,
       status: state.medicationLog?.[doseKey(medication.id, day, time)] ?? 'pending',
     })) : [];
   }).sort((first, second) => first.time.localeCompare(second.time) || first.name.localeCompare(second.name, locale));
@@ -100,7 +105,7 @@ export function registerPlanning(app) {
   app.action('medication-status', ({ id, time, day, status }) => {
     if (!(status === 'taken' || status === 'omitted' || status === 'pending') || !isDay(day) || day > app.today || !isTime(time)) return;
     const record = app.state.medication.find((item) => item.id === id);
-    if (!record || !scheduleForDay(record, day)?.times.includes(time)) return;
+    if (!record || !medicationOccurrencesForDay(scheduleForDay(record, day), day).some(entry => entry.time === time)) return;
     const key = doseKey(id, day, time);
     if (status === 'pending') {
       delete app.state.medicationLog[key];
@@ -114,7 +119,7 @@ export function registerPlanning(app) {
 
   function doseRow(entry, actions) {
     const presentation = app.medicationPresentation(entry.medicationType);
-    const info = [entry.time, presentation.label, entry.dose].filter(Boolean).join(' · ');
+    const info = [entry.time, entry.context, presentation.label, entry.dose].filter(Boolean).join(' · ');
     const update = (status, label, style) => `<button type="button" class="btn ${style}" data-action="medication-status"
       data-id="${esc(entry.id)}" data-day="${esc(entry.date)}" data-time="${esc(entry.time)}" data-status="${status}"
       aria-label="${esc(`${label}: ${entry.name}, ${entry.time}`)}">${label}</button>`;
@@ -141,7 +146,11 @@ export function registerPlanning(app) {
           const current = scheduleForDay(item, app.today);
           const later = item.schedules.at(-1);
           const schedule = current ?? later;
-          const scheduleLabel = schedule.times.join(t(' y ', ' and '));
+          const visibleDay = current ? app.today : schedule.start;
+          const visibleTimes = medicationOccurrencesForDay(schedule, visibleDay, app.locale ?? 'es-EC').map(entry => entry.time);
+          const nextAnchor = schedule.timing?.anchorAt ? new Date(schedule.timing.anchorAt) : null;
+          const firstDose = nextAnchor && Number.isFinite(nextAnchor.valueOf()) ? new Intl.DateTimeFormat(app.locale ?? 'es-EC', { dateStyle: 'medium', timeStyle: 'short' }).format(nextAnchor) : '';
+          const scheduleLabel = `${medicationFrequencyLabel(schedule, t('es', 'en'))} · ${visibleTimes.length ? visibleTimes.join(t(' y ', ' and ')) : firstDose ? `${t('Primera toma', 'First dose')}: ${firstDose}` : t('Sin tomas en esta fecha', 'No doses on this date')}`;
           const change = current !== later ? ` · ${t('Cambio desde', 'Changes from')} ${app.date(later.start)}` : schedule.start > app.today ? ` · ${t('Desde', 'From')} ${app.date(schedule.start)}` : '';
           return `<button class="list-row" type="button" ${nav('medication-edit', { id: item.id })}>
             <span class="leading aqua">${medicationIcon(schedule.medicationType, 21)}</span><span class="row-copy">
@@ -190,30 +199,76 @@ export function registerPlanning(app) {
   });
   app.action('medication-view', ({ tab, end }) => app.go('medication', { tab, end }, { replace: true }));
 
-  function timeField(value, index) {
+  function timeField(value, index, disabled = false) {
     return `<div class="planning-time-row"><label class="field"><span class="planning-time-label">${t('Hora', 'Time')} ${index + 1}</span>
-      <input type="time" name="times" required value="${esc(value)}"></label>
-      <button class="icon-btn" type="button" data-action="planning-remove-time" aria-label="${t('Quitar hora', 'Remove time')} ${index + 1}">${icon('x', 18)}</button></div>`;
+      <input type="time" name="times" required value="${esc(value)}" ${disabled ? 'disabled' : ''}></label>
+      <button class="icon-btn" type="button" data-action="planning-remove-time" ${disabled ? 'disabled' : ''} aria-label="${t('Quitar hora', 'Remove time')} ${index + 1}">${icon('x', 18)}</button></div>`;
+  }
+
+  function timingFields(schedule) {
+    const frequency = schedule.frequency ?? 'custom';
+    const config = schedule.timing ?? {};
+    const anchor = config.anchorAt ? new Date(config.anchorAt) : null;
+    const anchorInfo = anchor && Number.isFinite(anchor.valueOf()) ? `<p class="planning-hint">${t('Primera toma guardada, en tu zona actual:', 'Saved first dose, in your current timezone:')} ${esc(new Intl.DateTimeFormat(app.locale ?? 'es-EC', { dateStyle: 'medium', timeStyle: 'short' }).format(anchor))}. ${t('Si conservas la fecha y hora originales, se mantiene ese mismo inicio.', 'Keeping the original date and time preserves that same starting instant.')}</p>` : '';
+    const field = (label, name, value, group) => `<label class="field"><span>${label}</span><input type="time" name="${name}" value="${esc(value)}" required ${frequency === group ? '' : 'disabled'}></label>`;
+    const panel = (mode, body) => `<div data-medication-frequency-fields="${mode}" ${frequency === mode ? '' : 'hidden'}>${body}</div>`;
+    const meals = config.meals ?? [{ meal: 'breakfast', time: '08:00', delayMinutes: 30 }, { meal: 'lunch', time: '13:00', delayMinutes: 30 }, { meal: 'dinner', time: '19:00', delayMinutes: 30 }];
+    const mealNames = { breakfast: t('Desayuno', 'Breakfast'), lunch: t('Almuerzo', 'Lunch'), dinner: t('Cena', 'Dinner') };
+    return `<label class="field"><span>${t('Frecuencia', 'Frequency')}</span><select name="frequency" data-medication-frequency>${MEDICATION_FREQUENCIES.map(mode => `<option value="${mode}" ${mode === frequency ? 'selected' : ''}>${esc(medicationFrequencyLabel({ frequency: mode }, t('es', 'en')))}</option>`).join('')}</select></label>
+      ${panel('daily', field(t('Hora de la toma', 'Dose time'), 'dailyTime', config.time ?? schedule.times[0] ?? '09:00', 'daily'))}
+      ${panel('every8h', `${field(t('Hora original de la primera toma', 'Original first dose time'), 'anchorTime', config.anchorTime ?? '06:00', 'every8h')}${anchorInfo}<p class="planning-hint">${t('A partir de esa hora se programa una toma cada 8 horas, también durante la noche. Al viajar, las horas locales se ajustan para conservar el intervalo.', 'From this time, a dose is scheduled every 8 hours, including overnight. When you travel, local times adjust to preserve the interval.')}</p>`)}
+      ${panel('wake-sleep', `<div class="planning-date-fields">${field(t('Al despertar', 'On waking'), 'wakeTime', config.wakeTime ?? '07:00', 'wake-sleep')}${field(t('Al dormir', 'At bedtime'), 'sleepTime', config.sleepTime ?? '22:00', 'wake-sleep')}</div><p class="planning-hint">${t('Usa tus horas habituales; MOVEN no detecta automáticamente cuándo te despiertas o duermes.', 'Enter your usual times; MOVEN does not automatically detect waking or sleeping.')}</p>`)}
+      ${panel('after-meals', `<div class="medication-meal-times">${MEDICATION_MEALS.map(meal => {
+        const chosen = meals.find(entry => entry.meal === meal);
+        const active = frequency === 'after-meals';
+        return `<fieldset class="medication-meal"><legend><label class="planning-checkbox"><input type="checkbox" name="meal-${meal}-enabled" data-medication-meal ${chosen ? 'checked' : ''} ${active ? '' : 'disabled'}><span>${mealNames[meal]}</span></label></legend><div class="planning-date-fields"><label class="field"><span>${t('Hora de la comida', 'Meal time')}</span><input type="time" name="meal-${meal}-time" value="${esc(chosen?.time ?? ({ breakfast: '08:00', lunch: '13:00', dinner: '19:00' })[meal])}" required ${active && chosen ? '' : 'disabled'}></label><label class="field"><span>${t('Minutos después', 'Minutes after')}</span><input type="number" name="meal-${meal}-delay" min="0" max="180" step="1" value="${chosen?.delayMinutes ?? 30}" required ${active && chosen ? '' : 'disabled'}></label></div></fieldset>`;
+      }).join('')}</div><p class="planning-hint">${t('Los avisos usan estas horas, aunque no registres la comida. Selecciona al menos una y ajusta los minutos según tus indicaciones.', 'Alerts use these times, even if you do not log a meal. Select at least one and set the minutes according to your instructions.')}</p>`)}
+      ${panel('custom', `<fieldset class="planning-times"><legend>${t('Horas programadas', 'Scheduled times')}</legend><div class="planning-time-fields">${schedule.times.map((value, index) => timeField(value, index, frequency !== 'custom')).join('')}</div><button class="btn btn-text" type="button" data-action="planning-add-time" ${frequency === 'custom' ? '' : 'disabled'}>${icon('plus', 16)} ${t('Añadir hora', 'Add time')}</button></fieldset>`)}
+      <p class="medication-schedule-preview" data-medication-preview role="status" aria-live="polite">${esc(medicationFrequencyLabel(schedule, t('es', 'en')))} · ${esc(schedule.times.join(' · '))}</p>`;
+  }
+
+  function timingFromData(data) {
+    const frequency = data.get('frequency') || 'custom';
+    const timing = frequency === 'daily' ? { time: data.get('dailyTime') }
+      : frequency === 'every8h' ? { anchorTime: data.get('anchorTime') }
+        : frequency === 'wake-sleep' ? { wakeTime: data.get('wakeTime'), sleepTime: data.get('sleepTime') }
+          : frequency === 'after-meals' ? { meals: MEDICATION_MEALS.filter(meal => data.has(`meal-${meal}-enabled`)).map(meal => ({ meal, time: data.get(`meal-${meal}-time`), delayMinutes: !data.get(`meal-${meal}-delay`) ? NaN : Number(data.get(`meal-${meal}-delay`)) })) } : {};
+    return createMedicationTiming(frequency, timing, data.getAll('times'));
+  }
+
+  function refreshTimingForm(form) {
+    if (!form) return;
+    const frequency = form.elements.namedItem('frequency').value;
+    for (const panel of form.querySelectorAll('[data-medication-frequency-fields]')) {
+      const active = panel.dataset.medicationFrequencyFields === frequency;
+      panel.hidden = !active;
+      for (const input of panel.querySelectorAll('input, button')) input.disabled = !active;
+      if (active && frequency === 'after-meals') for (const meal of panel.querySelectorAll('.medication-meal')) {
+        const enabled = meal.querySelector('[data-medication-meal]').checked;
+        for (const input of meal.querySelectorAll('input:not([type="checkbox"])')) input.disabled = !enabled;
+      }
+    }
+    const fields = form.querySelector('.planning-time-fields');
+    if (frequency === 'custom' && fields) indexTimeFields(fields);
+    const result = timingFromData(new FormData(form));
+    const preview = form.querySelector('[data-medication-preview]');
+    if (preview) preview.textContent = result ? `${medicationFrequencyLabel(result, t('es', 'en'))} · ${result.times.join(' · ')}` : t('Completa horarios distintos y válidos para ver el resumen.', 'Enter valid, distinct times to see the summary.');
   }
 
   function medicationForm(medication) {
-    const schedule = medication?.schedules.at(-1) ?? { name: '', dose: '', medicationType: 'pill', times: ['09:00'], start: app.today };
+    const schedule = medication?.schedules.at(-1) ?? { name: '', dose: '', medicationType: 'pill', frequency: 'daily', timing: { time: '09:00' }, times: ['09:00'], start: app.today };
     const earliest = medication && scheduleForDay(medication, app.today) ? shiftDate(app.today, 1) : app.today;
     const start = schedule.start < earliest ? earliest : schedule.start;
     return app.page({
-      title: medication ? t('Editar horario diario', 'Edit daily schedule') : t('Nuevo horario diario', 'New daily schedule'),
-      subtitle: medication ? t('La edición se aplica desde la fecha elegida.', 'Changes apply from the selected date.') : t('Programa una o más horas que se repitan cada día.', 'Schedule one or more times to repeat each day.'),
+      title: medication ? t('Editar horario', 'Edit schedule') : t('Nuevo horario', 'New schedule'),
+      subtitle: medication ? t('La edición se aplica desde la fecha elegida y conserva el historial anterior.', 'Changes apply from the selected date and preserve previous history.') : t('Elige las horas según las indicaciones de tu tratamiento.', 'Set times according to your treatment instructions.'),
       body: `<form class="card form-grid planning-form" data-form="planning-medication">
         <input type="hidden" name="id" value="${esc(medication?.id ?? '')}">
         <label class="field"><span>${t('Nombre de la medicación', 'Medication name')}</span><input name="name" type="text" maxlength="90" required value="${esc(schedule.name)}" placeholder="${t('Ej. Medicación diaria', 'E.g. Daily medication')}"></label>
         <fieldset class="medication-type-fieldset"><legend>${t('Tipo de medicación', 'Medication type')}</legend><div class="medication-type-options">${medicationTypes.map(({ type, es, en }) => `<label class="medication-type-option"><input type="radio" name="medicationType" value="${type}" ${normalizeMedicationType(schedule.medicationType) === type ? 'checked' : ''} required><span>${medicationIcon(type, 29)}<strong>${esc(t(es, en))}</strong></span></label>`).join('')}</div></fieldset>
         <label class="field"><span>${t('Indicaciones', 'Instructions')} <small>${t('(opcional)', '(optional)')}</small></span><input name="dose" type="text" maxlength="120" value="${esc(schedule.dose)}" placeholder="${t('Indicaciones que quieres recordar', 'Instructions you want to remember')}"></label>
         <label class="field"><span>${t('Fecha de inicio', 'Start date')}</span><input name="start" type="date" min="${earliest}" required value="${esc(start)}"></label>
-        <fieldset class="planning-times">
-          <legend>${t('Horas programadas', 'Scheduled times')}</legend>
-          <div class="planning-time-fields">${schedule.times.map(timeField).join('')}</div>
-          <button class="btn btn-text" type="button" data-action="planning-add-time">${icon('plus', 16)} ${t('Añadir hora', 'Add time')}</button>
-        </fieldset>${formActions(t('Guardar horario', 'Save schedule'))}
+        ${timingFields(schedule)}${formActions(t('Guardar horario', 'Save schedule'))}
       </form>`,
     });
   }
@@ -235,37 +290,42 @@ export function registerPlanning(app) {
   });
   app.action('planning-add-time', (_, button) => {
     const container = button.closest('fieldset').querySelector('.planning-time-fields');
+    if (container.childElementCount >= 24) return app.toast(t('Puedes programar hasta 24 horas distintas.', 'You can schedule up to 24 different times.'));
     container.insertAdjacentHTML('beforeend', timeField('', container.childElementCount));
     indexTimeFields(container);
+    refreshTimingForm(button.closest('form'));
     container.lastElementChild.querySelector('input').focus();
   });
   app.action('planning-remove-time', (_, button) => {
+    const form = button.closest('form');
     const row = button.closest('.planning-time-row');
     const container = row.parentElement;
     if (container.childElementCount <= 1) return;
     const focusTarget = row.nextElementSibling ?? row.previousElementSibling;
     row.remove();
     indexTimeFields(container);
+    refreshTimingForm(form);
     focusTarget.querySelector('input').focus();
   });
   app.form('planning-medication', (data) => {
     const name = data.get('name').trim();
     const dose = data.get('dose').trim();
     const start = data.get('start');
-    const times = data.getAll('times');
+    let timing = timingFromData(data);
     const id = data.get('id');
     const item = app.state.medication.find((medication) => medication.id === id);
     if (id && !item) return;
     const minimum = item && scheduleForDay(item, app.today) ? shiftDate(app.today, 1) : app.today;
-    if (!name || !isDay(start) || start < minimum || !times.length || !times.every(isTime)) {
-      app.toast(t('Revisa el nombre, la fecha y las horas.', 'Check the name, date and times.'));
+    if (!name || !isDay(start) || start < minimum || !timing) {
+      app.toast(t('Revisa el nombre, la fecha y las horas. No repitas horas; después de comidas el aviso debe quedar dentro del mismo día.', 'Check the name, date and times. Avoid duplicate times; after-meal alerts must remain within the same day.'));
       return;
     }
-    if (new Set(times).size !== times.length) {
-      app.toast(t('Selecciona una hora distinta para cada registro.', 'Choose a different time for each entry.'));
+    timing = anchorMedicationTiming(start, timing, item?.schedules.at(-1));
+    if (!timing) {
+      app.toast(t('La primera hora no existe en esa fecha por el cambio de horario. Elige otra hora.', 'The first time does not exist on that date due to a clock change. Choose another time.'));
       return;
     }
-    const schedule = { name, dose, start, medicationType: normalizeMedicationType(data.get('medicationType')), times: times.toSorted() };
+    const schedule = { name, dose, start, medicationType: normalizeMedicationType(data.get('medicationType')), ...timing };
     if (item) {
       item.schedules = [...item.schedules.filter((previous) => previous.start <= app.today), schedule];
     } else {
@@ -385,11 +445,20 @@ export function registerPlanning(app) {
   }
 
   if (typeof document !== 'undefined') document.addEventListener('change', ({ target }) => {
+    const medicationForm = target.closest?.('[data-form="planning-medication"]');
+    if (medicationForm) {
+      refreshTimingForm(medicationForm);
+      return;
+    }
     if (!target.matches?.('[data-calendar-sort]') || !['time', 'type', 'title'].includes(target.value)) return;
     app.state.settings ??= {};
     app.state.settings.calendarSort = target.value;
     app.go('calendar', { day: target.dataset.day, view: target.dataset.view }, { replace: true });
     app.save();
+  });
+  if (typeof document !== 'undefined') document.addEventListener('input', ({ target }) => {
+    const medicationForm = target.closest?.('[data-form="planning-medication"]');
+    if (medicationForm && target.matches?.('input[type="time"], input[type="number"]')) refreshTimingForm(medicationForm);
   });
 
   app.action('planning-calendar-view', ({ day, view }) => app.go('calendar', { day, view }, { replace: true }));

@@ -2,6 +2,8 @@ import { SUPPORTED_CURRENCIES } from './finance-settings.js';
 import { EXERCISE_CATALOG } from './exercise-catalog.js';
 import { EXERCISE_PATTERNS } from './exercise-visuals.js';
 import { medicationTypes } from './medication-types.js';
+import { validateMedicationTiming, medicationOccurrencesForDay } from './medication-schedule.js';
+import { missingCreditDetails } from './finance-ledger.js';
 
 export const BACKUP_SCHEMA_VERSION = 2;
 export const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
@@ -144,10 +146,11 @@ function extraCollections(...states) {
 function validateSettings(settings) {
   if (!object(settings)) fail('structure', 'settings');
   const options = {
-    theme: ['system', 'light', 'dark'], language: ['es', 'en'], currency: SUPPORTED_CURRENCIES,
+    theme: ['system', 'light', 'dark'], palette: ['teal', 'ocean', 'violet', 'sunset'], language: ['es', 'en'], currency: SUPPORTED_CURRENCIES,
     weekStartsOn: [0, 1, 6], calendarView: ['month', 'week', 'agenda'], calendarSort: ['time', 'type', 'title'],
   };
   for (const [key, values] of Object.entries(options)) if (Object.hasOwn(settings, key)) choice(settings[key], values, `settings.${key}`);
+  if (Object.hasOwn(settings, 'tourCompleted')) boolean(settings.tourCompleted, 'settings.tourCompleted');
   if (Object.hasOwn(settings, 'monthStartsOn')) number(settings.monthStartsOn, 'settings.monthStartsOn', true, 1, 31);
   for (const key of ['homeOrder', 'hiddenHomeSections']) if (Object.hasOwn(settings, key)) {
     array(settings[key], `settings.${key}`);
@@ -156,9 +159,15 @@ function validateSettings(settings) {
   }
   for (const key of ['notifications', 'widget']) if (Object.hasOwn(settings, key)) {
     if (!object(settings[key])) fail('structure', `settings.${key}`);
-    const booleans = key === 'widget' ? ['showBalance', 'showHabits', 'showReminder', 'showMedication', 'showActivity'] : ['enabled', 'reminders', 'medication', 'capture'];
+    const booleans = key === 'widget' ? ['showBalance', 'showHabits', 'showReminder', 'showMedication', 'showActivity'] : ['enabled', 'reminders', 'medication', 'capture', 'exactEnabled'];
     for (const field of booleans) if (Object.hasOwn(settings[key], field)) boolean(settings[key][field], `settings.${key}.${field}`);
-    if (key === 'notifications' && Object.hasOwn(settings[key], 'captureTime')) time(settings[key].captureTime, 'settings.notifications.captureTime');
+    if (key === 'notifications') {
+      const notification = settings[key];
+      for (const field of ['captureTime', 'captureStart', 'captureEnd']) if (Object.hasOwn(notification, field)) time(notification[field], `settings.notifications.${field}`);
+      if (Object.hasOwn(notification, 'captureMode')) choice(notification.captureMode, ['daily', 'interval'], 'settings.notifications.captureMode');
+      if (Object.hasOwn(notification, 'captureEveryHours')) number(notification.captureEveryHours, 'settings.notifications.captureEveryHours', true, 1, 12);
+      if (notification.captureMode === 'interval' && (notification.captureEnd ?? '22:00') <= (notification.captureStart ?? '08:00')) fail('value', 'settings.notifications.captureEnd');
+    }
   }
 }
 
@@ -194,6 +203,8 @@ export function validateBackupState(input) {
     text(r.name, `${p}.name`, true); choice(r.currency, SUPPORTED_CURRENCIES, `${p}.currency`);
     signedInteger(r.openingBalanceCents, `${p}.openingBalanceCents`);
     choice(r.type, ['cash', 'bank', 'savings', 'credit', 'other'], `${p}.type`); boolean(r.archived, `${p}.archived`);
+    if (Object.hasOwn(r, 'creditLimitCents') && r.creditLimitCents !== null) number(r.creditLimitCents, `${p}.creditLimitCents`, true);
+    for (const field of ['statementDay', 'paymentDay']) if (Object.hasOwn(r, field) && r[field] !== null) number(r[field], `${p}.${field}`, true, 1, 31);
   }
   const subcategoryIds = new Set();
   for (const [i, r] of (state.moneyCategories ?? []).entries()) {
@@ -334,6 +345,7 @@ export function validateBackupState(input) {
       lastStart = schedule.start;
       array(schedule.times, `${q}.times`, 1); schedule.times.forEach((entry, m) => time(entry, `${q}.times.${m}`));
       if (new Set(schedule.times).size !== schedule.times.length) fail('date', `${q}.times`);
+      if (!validateMedicationTiming(schedule)) fail('value', `${q}.timing`);
     });
   }
   for (const [key, status] of Object.entries(state.medicationLog)) {
@@ -343,7 +355,10 @@ export function validateBackupState(input) {
     choice(status, ['taken', 'omitted', 'pending'], `medicationLog.${key}`);
     const medication = state.medication.find(record => record.id === medicationId);
     const schedule = medication?.schedules.findLast(entry => entry.start <= date);
-    if (!schedule?.times.includes(doseTime)) fail('reference', `medicationLog.${key}`);
+    // Interval log keys are snapshots of local wall time when confirmed. Travel
+    // must not invalidate those historical records in a different time zone.
+    const intervalHistory = schedule?.frequency === 'every8h' && (!schedule.end || date <= schedule.end);
+    if (!schedule || (!intervalHistory && !medicationOccurrencesForDay(schedule, date).some(entry => entry.time === doseTime))) fail('reference', `medicationLog.${key}`);
   }
   for (const [i, r] of state.calendarEvents.entries()) {
     const p = `calendarEvents.${i}`; text(r.title, `${p}.title`, true); text(r.notes, `${p}.notes`);
@@ -480,8 +495,10 @@ export function registerDataTransfer(app) {
     if (!pending) return '';
     const { totals, collections, conflicts } = pending.preview;
     const rows = Object.entries(collections).map(([key, count]) => `<tr><th scope="row">${esc(label(key))}</th><td>${count.current}</td><td>${count.incoming}</td><td>${count.added}</td><td>${count.conflicts}</td><td>${count.resulting}</td></tr>`).join('');
+    const incompleteCards = (pending.state.accounts ?? []).filter(missingCreditDetails);
     return `<section class="card dt-preview" aria-labelledby="dt-preview-title"><h2 id="dt-preview-title">${esc(t('Vista previa', 'Preview'))}</h2>
       <p>${esc(filename)} · ${esc(t('Exportado', 'Exported'))}: <time>${esc(pending.exportedAt)}</time></p>
+      ${incompleteCards.length ? `<p class="dt-import-rule">${esc(t('Se conservarán los saldos e historiales. Estas tarjetas tienen datos por completar (límite, corte o pago): ', 'Balances and history will be preserved. These cards need additional details (limit, statement or payment day): '))}${esc(incompleteCards.map(card => card.name).join(', '))}. ${esc(t('Podrás completarlos en Dinero → Cuentas, sin volver a registrar la deuda.', 'Complete them in Money → Accounts without recording the debt again.'))}</p>` : ''}
       <p class="dt-import-rule">${esc(pending.mode === 'merge' ? t('Combinar conserva tus registros y ajustes actuales. Agrega únicamente los ID nuevos. Si un ID ya existe, se conserva su versión actual.', 'Merge keeps your current records and settings. Only new IDs are added. If an ID exists, the current version is kept.') : t('Reemplazar recupera todos los registros y ajustes del respaldo. Los registros actuales que no estén en el archivo se retirarán.', 'Replace restores all records and settings from the backup. Current records absent from the file will be removed.'))}</p>
       <div class="dt-stats"><span><strong>${totals.added}</strong>${esc(t('nuevos', 'new'))}</span><span><strong>${totals.identical}</strong>${esc(t('idénticos', 'identical'))}</span><span><strong>${totals.conflicts}</strong>${esc(t('conflictos por ID', 'ID conflicts'))}</span><span><strong>${totals.removed}</strong>${esc(t('retirados', 'removed'))}</span></div>
       <div class="dt-table-scroll" tabindex="0" role="region" aria-label="${esc(t('Conteos de importación', 'Import counts'))}"><table class="dt-table"><thead><tr><th>${esc(t('Módulo', 'Module'))}</th><th>${esc(t('Actuales', 'Current'))}</th><th>${esc(t('Archivo', 'File'))}</th><th>${esc(t('Nuevos', 'New'))}</th><th>${esc(t('Conflictos', 'Conflicts'))}</th><th>${esc(t('Resultado', 'Result'))}</th></tr></thead><tbody>${rows}</tbody></table></div>

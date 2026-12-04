@@ -45,7 +45,7 @@ test('Hoy y gráfica separan saldo real, neto del período y transferencias',()=
   app.state.moneyTransfers.push({id:'transfer',fromAccountId:account.id,toAccountId:'savings',fromCents:10000,toCents:10000,date:day});
   assert.equal(app.moneyInsights().accountBalance,60000);
   const html=renderHome(app);
-  assert.match(html,/Saldo en cuentas: \$600\.00/);
+  assert.match(html,/Dinero disponible: \$600\.00/);
   assert.match(html,/Neto del período: \$-50\.00/);
   app.progressTab='money';
   const chart=renderProgress(app);

@@ -4,10 +4,12 @@ export function remainingSplashTime(start, now, minimum = 700) {
 
 export function finishSplash() {
   const splash = document.getElementById('moven-splash');
-  if (!splash) return;
+  if (!splash) return Promise.resolve();
   const delay = remainingSplashTime(Number(splash.dataset.startedAt), performance.now());
-  window.setTimeout(() => {
-    splash.classList.add('is-ready');
-    window.setTimeout(() => splash.remove(), 160);
-  }, delay);
+  return new Promise(resolve => {
+    window.setTimeout(() => {
+      splash.classList.add('is-ready');
+      window.setTimeout(() => { splash.remove(); resolve(); }, 160);
+    }, delay);
+  });
 }

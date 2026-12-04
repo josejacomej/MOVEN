@@ -29,7 +29,7 @@ test('los dos widgets están declarados y el acceso rápido ocupa una celda sin 
   assert.equal(quick.resizeMode, 'none');
   const full = attributes(read(join(res, 'xml/moven_today_widget.xml')));
   assert.equal(full.targetCellWidth, '4');
-  assert.equal(full.targetCellHeight, '4');
+  assert.equal(full.targetCellHeight, '5');
   assert.equal(full.resizeMode, 'horizontal|vertical');
   assert.match(read(join(java, 'MovenQuickWidget.java')), /moven:\/\/app\/capture/);
   assert.equal(deepLinkDestination('moven://app/capture'), 'capture');

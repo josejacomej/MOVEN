@@ -57,6 +57,13 @@ export function ensureFinanceState(state) {
     account.openingBalanceCents ??= 0;
     account.type ??= 'cash';
     account.archived ??= false;
+    // Older cards already have signed ledger balances. Keep those amounts and
+    // leave new metadata unset so import never invents a credit limit or dates.
+    if (account.type === 'credit') {
+      account.creditLimitCents ??= null;
+      account.statementDay ??= null;
+      account.paymentDay ??= null;
+    }
   }
   const migratedCategoryIds = new Map();
   for (const category of state.moneyCategories) {
@@ -128,6 +135,49 @@ export function balancesByCurrency(state) {
   return balances;
 }
 
+export function missingCreditDetails(account) {
+  return account.type === 'credit' && (!Number.isSafeInteger(account.creditLimitCents) || account.creditLimitCents < 0 || !Number.isInteger(account.statementDay) || account.statementDay < 1 || account.statementDay > 31 || !Number.isInteger(account.paymentDay) || account.paymentDay < 1 || account.paymentDay > 31);
+}
+
+// Credit limits are borrowing capacity, never assets or available cash. Keep
+// currencies and signed ledger balances separate from their presentation.
+export function financialPositionByCurrency(state) {
+  const positions = {};
+  for (const account of state.accounts ?? []) {
+    const currency = normalizeCurrency(account.currency);
+    const position = positions[currency] ??= { cashCents: 0, assetsCents: 0, debtCents: 0, creditDebtCents: 0, netCents: 0 };
+    const balance = accountBalance(state, account.id);
+    if (account.type !== 'credit') position.cashCents += balance;
+    position.assetsCents += Math.max(0, balance);
+    position.debtCents += Math.max(0, -balance);
+    if (account.type === 'credit') position.creditDebtCents += Math.max(0, -balance);
+    position.netCents += balance;
+  }
+  return positions;
+}
+
+export function creditAccountSnapshot(state, account) {
+  const balanceCents = accountBalance(state, account.id);
+  return {
+    balanceCents,
+    debtCents: Math.max(0, -balanceCents),
+    creditCents: Math.max(0, balanceCents),
+    availableCreditCents: Number.isSafeInteger(account.creditLimitCents) ? Math.max(0, account.creditLimitCents + balanceCents) : null,
+    needsDetails: missingCreditDetails(account),
+  };
+}
+
+export function nextCreditDate(day, dayOfMonth) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isInteger(dayOfMonth) || dayOfMonth < 1 || dayOfMonth > 31) return null;
+  const [year, month] = day.split('-').map(Number);
+  for (let offset = 0; offset < 2; offset++) {
+    const last = new Date(Date.UTC(year, month + offset, 0)).getUTCDate();
+    const date = new Date(Date.UTC(year, month - 1 + offset, Math.min(dayOfMonth, last))).toISOString().slice(0, 10);
+    if (date >= day) return date;
+  }
+  return null;
+}
+
 export function financeSnapshot(state, day, settings = state.settings ?? {}) {
   const currency = normalizeCurrency(settings.currency);
   const period = financialPeriod(day, settings.monthStartsOn);
@@ -150,7 +200,8 @@ export function financeSnapshot(state, day, settings = state.settings ?? {}) {
       categories.set(key, previous);
     }
   }
-  return { income, expenses, balance: income - expenses, accountBalance: balancesByCurrency(state)[currency] ?? 0, currency, spendingByDay, categories: [...categories.values()].sort((a, b) => b.cents - a.cents) };
+  const position = financialPositionByCurrency(state)[currency] ?? { cashCents: 0, assetsCents: 0, debtCents: 0, creditDebtCents: 0, netCents: 0 };
+  return { income, expenses, balance: income - expenses, accountBalance: position.cashCents, ...position, currency, spendingByDay, categories: [...categories.values()].sort((a, b) => b.cents - a.cents) };
 }
 
 export function validTransfer(state, transfer) {
@@ -177,35 +228,79 @@ export function registerFinanceLedger(app, helpers) {
   const usedCategory = (id) => [...app.state.movements, ...app.state.budgets].some((item) => item.categoryId === id);
   const text = (name, label, value = '', max = 80) => `<label class="field"><span>${label}</span><input name="${name}" value="${esc(value)}" maxlength="${max}" required></label>`;
   const actions = (label) => `<div class="form-actions lm-form-actions"><button class="btn btn-primary" type="submit">${label}</button><button class="btn btn-secondary" type="button" data-action="money-notes-back">${t('Cancelar', 'Cancel')}</button></div>`;
-  const accountOptions = (selected = '') => app.state.accounts.filter((item) => !item.archived || item.id === selected).map((item) => `<option value="${esc(item.id)}" data-currency="${item.currency}"${item.id === selected ? ' selected' : ''}>${esc(item.name)} · ${item.currency}${item.archived ? ` (${t('Archivada', 'Archived')})` : ''}</option>`).join('');
+  const accountOptions = (selected = '') => app.state.accounts.filter((item) => !item.archived || item.id === selected).map((item) => `<option value="${esc(item.id)}" data-currency="${item.currency}"${item.id === selected ? ' selected' : ''}>${esc(item.name)} · ${item.currency}${item.type === 'credit' ? ` · ${t('Tarjeta de crédito', 'Credit card')}` : ''}${item.archived ? ` (${t('Archivada', 'Archived')})` : ''}</option>`).join('');
   app.financeAccountOptions = accountOptions;
-  const typeName = (type) => ({ cash: t('Efectivo', 'Cash'), bank: t('Banco', 'Bank'), savings: t('Ahorro', 'Savings'), credit: t('Crédito', 'Credit'), other: t('Otra', 'Other') })[type] ?? type;
+  const typeName = (type) => ({ cash: t('Efectivo', 'Cash'), bank: t('Banco', 'Bank'), savings: t('Ahorro', 'Savings'), credit: t('Tarjeta de crédito', 'Credit card'), other: t('Otra', 'Other') })[type] ?? type;
 
-  app.financeAccounts = () => `<section aria-label="${t('Cuentas', 'Accounts')}"><div class="finance-tools"><button class="btn btn-primary" ${nav('account-new')}>${icon('plus', 17)} ${t('Nueva cuenta', 'New account')}</button><button class="btn btn-secondary" ${nav('transfer-new')}>${t('Transferir', 'Transfer')}</button></div><p class="finance-hint">${t('Los saldos incluyen saldo inicial, movimientos, ajustes y transferencias. Cada moneda se muestra por separado.', 'Balances include opening balances, transactions, adjustments and transfers. Each currency is shown separately.')}</p><div class="finance-account-grid">${app.state.accounts.map((account) => `<button class="card finance-account${account.archived ? ' is-archived' : ''}" ${nav('account-edit', { id: account.id })}><span class="finance-account-heading">${icon('wallet', 21)}<strong>${esc(account.name)}</strong></span><span>${esc(typeName(account.type))} · ${account.currency}${account.archived ? ` · ${t('Archivada', 'Archived')}` : ''}</span><b>${esc(app.currency(accountBalance(app.state, account.id), account.currency))}</b><small>${t('Editar o ajustar saldo', 'Edit or adjust balance')}</small></button>`).join('')}</div>${app.state.moneyTransfers.length ? `<h2 class="finance-subheading">${t('Transferencias', 'Transfers')}</h2><div class="list-card">${app.state.moneyTransfers.slice().sort((a, b) => b.date.localeCompare(a.date)).map((transfer) => {
-    const from = app.state.accounts.find((item) => item.id === transfer.fromAccountId), to = app.state.accounts.find((item) => item.id === transfer.toAccountId);
-    return `<button class="list-row" ${nav('transfer-edit', { id: transfer.id })}><span class="row-copy"><strong>${esc(from?.name)} → ${esc(to?.name)}</strong><span class="row-meta">${esc(app.date(transfer.date))}${transfer.memo ? ` · ${esc(transfer.memo)}` : ''}</span></span><span>${esc(app.currency(transfer.fromCents, from?.currency))}${from?.currency !== to?.currency ? ` → ${esc(app.currency(transfer.toCents, to?.currency))}` : ''}</span></button>`;
-  }).join('')}</div>` : ''}</section>`;
-
-  function accountForm({ id } = {}) {
-    const existing = app.state.accounts.find((item) => item.id === id);
-    if (id && !existing) return missingRecord(t('Cuenta', 'Account'), 'money');
-    const currency = existing?.currency ?? normalizeCurrency(app.settings?.currency);
-    const adjustments = app.state.balanceAdjustments.filter((item) => item.accountId === id).slice().reverse();
-    return app.page({ title: existing ? t('Editar cuenta', 'Edit account') : t('Nueva cuenta', 'New account'), back: true, body: `<form class="form-grid lm-form" data-form="account-save" data-id="${esc(id || '')}">${text('name', t('Nombre', 'Name'), existing?.name)}<label class="field"><span>${t('Tipo de cuenta', 'Account type')}</span><select name="type">${['cash', 'bank', 'savings', 'credit', 'other'].map((type) => `<option value="${type}"${existing?.type === type ? ' selected' : ''}>${typeName(type)}</option>`).join('')}</select></label><label class="field"><span>${t('Moneda', 'Currency')}</span><select name="currency"${existing ? ' disabled' : ''}>${currencyOptions(currency)}</select>${existing ? `<small>${t('La moneda se conserva para mantener el historial.', 'The currency is preserved with the account history.')}</small>` : ''}</label>${amountField(existing ? t('Saldo actual real', 'Actual current balance') : t('Saldo inicial', 'Opening balance'), existing ? accountBalance(app.state, id) : 0, true)}<p class="finance-hint">${existing ? t('Al guardar un saldo distinto se registra un ajuste, sin contarlo como ingreso o gasto.', 'Saving a different balance records an adjustment without counting it as income or expense.') : t('Puedes indicar cero o un valor negativo para una deuda.', 'Enter zero or a negative balance for debt.')}</p>${existing ? `<label class="field"><span>${t('Motivo del ajuste (opcional)', 'Adjustment reason (optional)')}</span><input name="memo" maxlength="100"></label>` : ''}${actions(t('Guardar cuenta', 'Save account'))}${existing ? `<button class="btn btn-text lm-delete-trigger" type="button" data-action="account-remove" data-id="${esc(id)}">${existing.archived ? t('Restaurar cuenta', 'Restore account') : usedAccount(id) || existing.openingBalanceCents ? t('Archivar cuenta', 'Archive account') : t('Eliminar cuenta', 'Delete account')}</button>` : ''}</form>${adjustments.length ? `<section class="card finance-audit"><h2>${t('Historial de ajustes', 'Adjustment history')}</h2><ul>${adjustments.map((item) => `<li><time datetime="${item.date}">${esc(app.date(item.date))}</time> · ${esc(app.currency(item.deltaCents, currency))}${item.memo ? ` · ${esc(item.memo)}` : ''}</li>`).join('')}</ul></section>` : ''}` });
+  function accountCard(account) {
+    const credit = account.type === 'credit';
+    const snapshot = creditAccountSnapshot(app.state, account);
+    const amount = credit ? snapshot.debtCents || snapshot.creditCents : snapshot.balanceCents;
+    return '<article class="card finance-account' + (account.archived ? ' is-archived' : '') + '"><button class="finance-account-open" ' + nav('account-edit', { id: account.id }) + '><span class="finance-account-heading">' + icon('wallet',21) + '<strong>' + esc(account.name) + '</strong></span><span>' + esc(typeName(account.type)) + ' · ' + account.currency + (account.archived ? ' · ' + t('Archivada','Archived') : '') + '</span><small>' + (credit ? (snapshot.creditCents ? t('Saldo a favor','Credit balance') : t('Deuda actual','Current debt')) : t('Saldo actual','Current balance')) + '</small><b>' + esc(app.currency(amount,account.currency)) + '</b>' + (credit ? '<span>' + t('Crédito disponible','Available credit') + ': ' + (snapshot.availableCreditCents === null ? t('Completa el límite','Set a limit') : esc(app.currency(snapshot.availableCreditCents,account.currency))) + '</span><span>' + t('Corte','Statement') + ': ' + (nextCreditDate(app.today,account.statementDay) ? esc(app.date(nextCreditDate(app.today,account.statementDay))) : '—') + ' · ' + t('Pago','Payment') + ': ' + (nextCreditDate(app.today,account.paymentDay) ? esc(app.date(nextCreditDate(app.today,account.paymentDay))) : '—') + '</span>' + (snapshot.needsDetails ? '<span class="finance-credit-warning">' + t('Completar datos de la tarjeta','Complete card details') + '</span>' : '') : '') + '<small>' + t('Editar o ajustar saldo','Edit or adjust balance') + '</small></button>' + (credit && !account.archived ? '<button class="btn btn-secondary" ' + nav('transfer-new',{toAccountId:account.id}) + '>' + t('Registrar pago de tarjeta','Record card payment') + '</button>' : '') + '</article>';
   }
-  app.register('account-new', accountForm); app.register('account-edit', accountForm);
-  app.form('account-save', (data, form) => {
-    const amount = amountCents(data, form, true);
-    const name = String(data.get('name') ?? '').trim();
-    if (amount === null || !name) return;
-    const existing = app.state.accounts.find((item) => item.id === form.dataset.id);
-    const type = ['cash', 'bank', 'savings', 'credit', 'other'].includes(data.get('type')) ? data.get('type') : 'cash';
-    if (existing) {
-      const deltaCents = amount - accountBalance(app.state, existing.id);
-      if (deltaCents) app.state.balanceAdjustments.push({ id: app.id(), accountId: existing.id, deltaCents, date: app.today, memo: String(data.get('memo') ?? '').trim() });
-      Object.assign(existing, { name, type });
-    } else app.state.accounts.push({ id: app.id(), name, type, currency: normalizeCurrency(data.get('currency'), normalizeCurrency(app.settings?.currency)), openingBalanceCents: amount, archived: false });
-    save('accounts', t('Cuenta guardada', 'Account saved'));
+
+  app.financeAccounts = () => '<section aria-label="' + t('Cuentas','Accounts') + '"><div class="finance-tools"><button class="btn btn-primary" ' + nav('account-new') + '>' + icon('plus',17) + ' ' + t('Nueva cuenta','New account') + '</button><button class="btn btn-secondary" ' + nav('transfer-new') + '>' + t('Transferir','Transfer') + '</button></div><p class="finance-hint">' + t('La deuda de las tarjetas se muestra por separado y no reduce tu dinero disponible. El límite de crédito no es dinero propio. Los pagos se registran como transferencias para no duplicar gastos. Cada moneda se calcula por separado.','Card debt is shown separately and does not reduce your available money. A credit limit is not your money. Record payments as transfers to avoid counting expenses twice. Each currency is calculated separately.') + '</p><div class="finance-account-grid">' + app.state.accounts.map(accountCard).join('') + '</div>' + (app.state.moneyTransfers.length ? '<h2 class="finance-subheading">' + t('Transferencias','Transfers') + '</h2><div class="list-card">' + app.state.moneyTransfers.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(transfer=>{
+    const from=app.state.accounts.find(item=>item.id===transfer.fromAccountId),to=app.state.accounts.find(item=>item.id===transfer.toAccountId);
+    return '<button class="list-row" ' + nav('transfer-edit',{id:transfer.id}) + '><span class="row-copy"><strong>' + esc(from?.name) + ' → ' + esc(to?.name) + '</strong><span class="row-meta">' + esc(app.date(transfer.date)) + (transfer.memo ? ' · ' + esc(transfer.memo) : '') + '</span></span><span>' + esc(app.currency(transfer.fromCents,from?.currency)) + (from?.currency!==to?.currency ? ' → ' + esc(app.currency(transfer.toCents,to?.currency)) : '') + '</span></button>';
+  }).join('') + '</div>' : '') + '</section>';
+
+  const optionalMoney = (name, label, value) => '<label class="field"><span>' + label + '</span><input name="' + name + '" inputmode="decimal" pattern="([0-9]{1,9}([.,][0-9]{1,2})?|[.,][0-9]{1,2})" placeholder="' + t('Sin completar','Not set') + '" value="' + (Number.isSafeInteger(value) ? (value/100).toFixed(2) : '') + '"></label>';
+  function accountForm({ id } = {}) {
+    const existing = app.state.accounts.find(item=>item.id===id);
+    if(id&&!existing)return missingRecord(t('Cuenta','Account'),'money');
+    const currency=existing?.currency??normalizeCurrency(app.settings?.currency);
+    const balance=existing?accountBalance(app.state,id):0;
+    const isCredit=existing?.type==='credit';
+    const adjustments=app.state.balanceAdjustments.filter(item=>item.accountId===id).slice().reverse();
+    const dayField=(name,label,value)=>'<label class="field"><span>' + label + '</span><input name="' + name + '" type="number" min="1" max="31" step="1" placeholder="' + t('Sin completar','Not set') + '" value="' + (value??'') + '"></label>';
+    const body='<form class="form-grid lm-form" data-form="account-save" data-id="' + esc(id||'') + '">' + text('name',t('Nombre','Name'),existing?.name) + '<label class="field"><span>' + t('Tipo de cuenta','Account type') + '</span><select name="type" data-account-type>' + ['cash','bank','savings','credit','other'].map(type=>'<option value="' + type + '"' + (existing?.type===type?' selected':'') + '>' + typeName(type) + '</option>').join('') + '</select></label><label class="field"><span>' + t('Moneda','Currency') + '</span><select name="currency"' + (existing?' disabled':'') + '>' + currencyOptions(currency) + '</select>' + (existing?'<small>' + t('La moneda se conserva para mantener el historial.','The currency is preserved with the account history.') + '</small>':'') + '</label><fieldset class="finance-account-balance-fields" data-cash-fields' + (isCredit?' hidden disabled':'') + '>' + amountField(existing?t('Saldo actual real','Actual current balance'):t('Saldo inicial','Opening balance'),balance,true) + '</fieldset><fieldset class="finance-credit-fields" data-credit-fields' + (!isCredit?' hidden disabled':'') + '><legend>' + t('Datos de la tarjeta de crédito','Credit card details') + '</legend>' + (existing&&missingCreditDetails(existing)?'<p class="finance-credit-warning">' + t('Tu saldo e historial se conservaron. Completa los datos que falten; puedes guardar y completarlos después.','Your balance and history have been preserved. Complete missing details now or save and add them later.') + '</p>':'') + '<label class="field"><span>' + t('Estado del saldo','Balance type') + '</span><select name="creditBalanceKind"><option value="debt"' + (balance<=0?' selected':'') + '>' + t('Deuda pendiente','Outstanding debt') + '</option><option value="credit"' + (balance>0?' selected':'') + '>' + t('Saldo a favor','Credit balance') + '</option></select></label><label class="field"><span>' + t('Monto actual de deuda o saldo a favor','Current debt or credit amount') + '</span><input name="creditAmount" inputmode="decimal" pattern="([0-9]{1,9}([.,][0-9]{1,2})?|[.,][0-9]{1,2})" value="' + (Math.abs(balance)/100).toFixed(2) + '" required><small>' + t('Escribe el monto positivo y elige si es deuda o saldo a favor.','Enter a positive amount and choose debt or credit balance.') + '</small></label>' + optionalMoney('creditLimit',t('Límite de crédito (opcional)','Credit limit (optional)'),existing?.creditLimitCents) + dayField('statementDay',t('Día de corte (opcional)','Statement closing day (optional)'),existing?.statementDay) + dayField('paymentDay',t('Día de pago (opcional)','Payment due day (optional)'),existing?.paymentDay) + '<p class="finance-hint">' + t('Los días 29, 30 o 31 se interpretan como el último día disponible en meses más cortos. Estos datos son informativos; no calculan intereses ni pagos mínimos.','Days 29, 30 or 31 mean the last available day in shorter months. These details are informational; interest and minimum payments are not calculated.') + '</p></fieldset><p class="finance-hint">' + (existing?t('Al guardar un saldo distinto se registra un ajuste, sin contarlo como ingreso o gasto. Para pagar una tarjeta usa Registrar pago de tarjeta.','Saving a different balance records an adjustment without counting it as income or expense. To pay a card, use Record card payment.'):t('Introduce el saldo que ya tienes. El saldo inicial no cuenta como ingreso o gasto.','Enter your existing balance. Opening balances do not count as income or expenses.')) + '</p>' + (existing?'<label class="field"><span>' + t('Motivo del ajuste (opcional)','Adjustment reason (optional)') + '</span><input name="memo" maxlength="100"></label>':'') + actions(t('Guardar cuenta','Save account')) + (existing?'<button class="btn btn-text lm-delete-trigger" type="button" data-action="account-remove" data-id="' + esc(id) + '">' + (existing.archived?t('Restaurar cuenta','Restore account'):usedAccount(id)||existing.openingBalanceCents?t('Archivar cuenta','Archive account'):t('Eliminar cuenta','Delete account')) + '</button>':'') + '</form>' + (adjustments.length?'<section class="card finance-audit"><h2>' + t('Historial de ajustes','Adjustment history') + '</h2><ul>' + adjustments.map(item=>'<li><time datetime="' + item.date + '">' + esc(app.date(item.date)) + '</time> · ' + esc(app.currency(item.deltaCents,currency)) + (item.memo?' · ' + esc(item.memo):'') + '</li>').join('') + '</ul></section>':'');
+    return app.page({title:existing?t('Editar cuenta','Edit account'):t('Nueva cuenta','New account'),back:true,body});
+  }
+  document.addEventListener('change',event=>{
+    if(!event.target.matches?.('[data-account-type]'))return;
+    const form=event.target.closest('form');
+    const credit=event.target.value==='credit';
+    const cashFields=form.querySelector('[data-cash-fields]'),creditFields=form.querySelector('[data-credit-fields]');
+    if (credit === !creditFields.disabled) return;
+    const amount=form.elements.amount,creditAmount=form.elements.creditAmount,kind=form.elements.creditBalanceKind;
+    if(credit){
+      const value=Number(amount.value.replace(',','.'));
+      if(Number.isFinite(value)){creditAmount.value=Math.abs(value).toFixed(2);kind.value=value>0?'credit':'debt';}
+    }else{
+      const value=Number(creditAmount.value.replace(',','.'));
+      if(Number.isFinite(value))amount.value=(value*(kind.value==='credit'?1:-1)).toFixed(2);
+    }
+    cashFields.hidden=credit;cashFields.disabled=credit;creditFields.hidden=!credit;creditFields.disabled=!credit;
+  });
+  app.register('account-new',accountForm);app.register('account-edit',accountForm);
+  app.form('account-save',(data,form)=>{
+    const existing=app.state.accounts.find(item=>item.id===form.dataset.id);
+    const type=['cash','bank','savings','credit','other'].includes(data.get('type'))?data.get('type'):'cash';
+    let amount;
+    if(type==='credit'&&data.has('creditAmount')){
+      const value=String(data.get('creditAmount')).trim();
+      if(!/^(?:[0-9]{1,9}(?:[.,][0-9]{1,2})?|[.,][0-9]{1,2})$/.test(value)||!['debt','credit'].includes(data.get('creditBalanceKind')))return app.toast(t('Revisa el monto y el tipo de saldo de la tarjeta','Check the card amount and balance type'));
+      amount=Math.round(Number(value.replace(',','.'))*100)*(data.get('creditBalanceKind')==='credit'?1:-1);
+    }else amount=amountCents(data,form,true); // Legacy callers keep signed balances.
+    const name=String(data.get('name')??'').trim();
+    if(amount===null||!Number.isSafeInteger(amount)||!name)return;
+    const creditDetails={};
+    if(type==='credit'){
+      const limit=String(data.get('creditLimit')??'').trim();
+      if(limit&&!/^(?:[0-9]{1,9}(?:[.,][0-9]{1,2})?|[.,][0-9]{1,2})$/.test(limit))return app.toast(t('El límite debe ser cero o un monto positivo','The limit must be zero or a positive amount'));
+      creditDetails.creditLimitCents=data.has('creditLimit')?(limit?Math.round(Number(limit.replace(',','.'))*100):null):existing?.creditLimitCents??null;
+      for(const key of ['statementDay','paymentDay']){
+        const value=String(data.get(key)??'').trim();
+        if(value&&(!/^\d{1,2}$/.test(value)||Number(value)<1||Number(value)>31))return app.toast(t('Los días de corte y pago deben estar entre 1 y 31','Statement and payment days must be between 1 and 31'));
+        creditDetails[key]=data.has(key)?(value?Number(value):null):existing?.[key]??null;
+      }
+    }
+    if(existing){
+      const deltaCents=amount-accountBalance(app.state,existing.id);
+      if(deltaCents)app.state.balanceAdjustments.push({id:app.id(),accountId:existing.id,deltaCents,date:app.today,memo:String(data.get('memo')??'').trim()});
+      Object.assign(existing,{name,type,...creditDetails});
+    }else app.state.accounts.push({id:app.id(),name,type,currency:normalizeCurrency(data.get('currency'),normalizeCurrency(app.settings?.currency)),openingBalanceCents:amount,archived:false,...creditDetails});
+    save('accounts',t('Cuenta guardada','Account saved'));
   });
   app.action('account-remove', ({ id }) => {
     const account = app.state.accounts.find((item) => item.id === id);
@@ -250,10 +345,10 @@ export function registerFinanceLedger(app, helpers) {
     save('categories', t('Categoría actualizada', 'Category updated'));
   });
 
-  function transferForm({ id } = {}) {
+  function transferForm({ id, toAccountId } = {}) {
     const existing = app.state.moneyTransfers.find((item) => item.id === id);
     if (id && !existing) return missingRecord(t('Transferencia', 'Transfer'), 'money');
-    return app.page({ title: existing ? t('Editar transferencia', 'Edit transfer') : t('Transferir entre cuentas', 'Transfer between accounts'), back: true, body: `<form class="form-grid lm-form" data-form="transfer-save" data-id="${esc(id || '')}"><label class="field"><span>${t('Desde', 'From')}</span><select name="fromAccountId" required>${accountOptions(existing?.fromAccountId)}</select></label><label class="field"><span>${t('Hacia', 'To')}</span><select name="toAccountId" required>${accountOptions(existing?.toAccountId ?? app.state.accounts.filter((item) => !item.archived)[1]?.id)}</select></label>${amountField(t('Monto que sale', 'Amount sent'), existing?.fromCents)}<label class="field"><span>${t('Monto que recibe la otra cuenta', 'Amount received by the other account')}</span><input name="received" inputmode="decimal" value="${existing ? (existing.toCents / 100).toFixed(2) : ''}" placeholder="0.00" required></label><p class="finance-hint">${t('Si ambas cuentas usan la misma moneda, los montos deben coincidir. Para distintas monedas indica ambos montos; no se calcula un cambio automático.', 'Amounts must match when both accounts use the same currency. For different currencies enter both amounts; no automatic conversion is applied.')}</p><label class="field"><span>${t('Fecha', 'Date')}</span><input name="date" type="date" value="${esc(existing?.date ?? app.today)}" required></label><label class="field"><span>${t('Descripción (opcional)', 'Description (optional)')}</span><input name="memo" value="${esc(existing?.memo || '')}" maxlength="100"></label>${actions(t('Guardar transferencia', 'Save transfer'))}${existing ? `<button class="btn btn-text lm-delete-trigger" type="button" data-action="transfer-delete" data-id="${esc(id)}">${t('Eliminar transferencia', 'Delete transfer')}</button>` : ''}</form>` });
+    return app.page({ title: existing ? t('Editar transferencia', 'Edit transfer') : t('Transferir entre cuentas', 'Transfer between accounts'), back: true, body: `<form class="form-grid lm-form" data-form="transfer-save" data-id="${esc(id || '')}"><label class="field"><span>${t('Desde', 'From')}</span><select name="fromAccountId" required>${accountOptions(existing?.fromAccountId ?? app.state.accounts.find((item) => !item.archived && item.type !== 'credit' && item.id !== toAccountId)?.id)}</select></label><label class="field"><span>${t('Hacia', 'To')}</span><select name="toAccountId" required>${accountOptions(existing?.toAccountId ?? toAccountId ?? app.state.accounts.filter((item) => !item.archived)[1]?.id)}</select></label>${amountField(t('Monto que sale', 'Amount sent'), existing?.fromCents)}<label class="field"><span>${t('Monto que recibe la otra cuenta', 'Amount received by the other account')}</span><input name="received" inputmode="decimal" value="${existing ? (existing.toCents / 100).toFixed(2) : ''}" placeholder="0.00" required></label><p class="finance-hint">${t('Para pagar una tarjeta, transfiere desde tu banco o efectivo hacia la tarjeta: baja su deuda sin repetir el gasto. Si ambas cuentas usan la misma moneda, los montos deben coincidir. Para distintas monedas indica ambos montos.', 'To pay a card, transfer from your bank or cash to the card: its debt decreases without repeating the expense. Amounts must match in the same currency. For different currencies enter both amounts.')}</p><label class="field"><span>${t('Fecha', 'Date')}</span><input name="date" type="date" value="${esc(existing?.date ?? app.today)}" required></label><label class="field"><span>${t('Descripción (opcional)', 'Description (optional)')}</span><input name="memo" value="${esc(existing?.memo || '')}" maxlength="100"></label>${actions(t('Guardar transferencia', 'Save transfer'))}${existing ? `<button class="btn btn-text lm-delete-trigger" type="button" data-action="transfer-delete" data-id="${esc(id)}">${t('Eliminar transferencia', 'Delete transfer')}</button>` : ''}</form>` });
   }
   app.register('transfer-new', transferForm); app.register('transfer-edit', transferForm);
   app.form('transfer-save', (data, form) => {

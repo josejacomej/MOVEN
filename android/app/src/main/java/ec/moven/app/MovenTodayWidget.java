@@ -7,6 +7,8 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.Configuration;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
@@ -17,12 +19,14 @@ import java.text.NumberFormat;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 
-/** Native RemoteViews: no WebView, no launcher JavaScript, no writes to personal data. */
+/** Native RemoteViews. All record actions open MOVEN for confirmation; this widget never writes personal data. */
 public class MovenTodayWidget extends AppWidgetProvider {
     private static final String REFRESH = "ec.moven.app.REFRESH_WIDGET";
     private static final int MIDNIGHT_REQUEST = 702;
@@ -87,34 +91,59 @@ public class MovenTodayWidget extends AppWidgetProvider {
         views.setTextViewText(R.id.widget_title, en ? "MOVEN Today" : "MOVEN Hoy");
         views.setTextViewText(R.id.widget_date, today.format(DateTimeFormatter.ofPattern("EEE d MMM", locale)));
         views.setTextViewText(R.id.widget_add, en ? "+ Record" : "+ Registrar");
-        views.setTextViewText(R.id.widget_balance_label, en ? "Account balances" : "Saldos de cuentas");
-        views.setTextViewText(R.id.widget_habits_label, en ? "Today's habits" : "Hábitos de hoy");
-        views.setTextViewText(R.id.widget_reminder_label, en ? "Reminder" : "Recordatorio");
-        views.setTextViewText(R.id.widget_medication_label, en ? "Pending medication" : "Medicación pendiente");
+        views.setTextViewText(R.id.widget_gym_shortcut, "Gym");
+        views.setTextViewText(R.id.widget_food_shortcut, en ? "Food" : "Comida");
+        views.setContentDescription(R.id.widget_refresh, en ? "Refresh widget" : "Actualizar widget");
+        views.setContentDescription(R.id.widget_habits_section, en ? "Open habits to log progress" : "Abrir hábitos para añadir avance");
+        views.setContentDescription(R.id.widget_medication_section, en ? "Open medication to confirm a dose" : "Abrir medicación para confirmar una toma");
+        views.setTextViewText(R.id.widget_balance_label, en ? "Available money · open accounts" : "Dinero disponible · ver cuentas");
+        views.setTextViewText(R.id.widget_habits_label, en ? "Habits · log progress" : "Hábitos · añadir avance");
+        views.setTextViewText(R.id.widget_reminder_label, en ? "Reminders · review" : "Recordatorios · revisar");
+        views.setTextViewText(R.id.widget_medication_label, en ? "Medication · view and confirm" : "Medicación · ver y confirmar");
         views.setTextViewText(R.id.widget_activity_label, en ? "Activity" : "Actividad");
         views.setViewVisibility(R.id.widget_balance_section, sections.optBoolean("showBalance", true) ? View.VISIBLE : View.GONE);
         views.setViewVisibility(R.id.widget_habits_section, sections.optBoolean("showHabits", true) ? View.VISIBLE : View.GONE);
         views.setViewVisibility(R.id.widget_reminder_section, sections.optBoolean("showReminder", true) ? View.VISIBLE : View.GONE);
         views.setViewVisibility(R.id.widget_medication_section, sections.optBoolean("showMedication", true) ? View.VISIBLE : View.GONE);
-        views.setViewVisibility(R.id.widget_activity_section, sections.optBoolean("showActivity", true) ? View.VISIBLE : View.GONE);
+        int height = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 400);
+        boolean compact = height < 400;
+        // Existing v3 widgets may still occupy 250dp until the user resizes them.
+        views.setViewVisibility(R.id.widget_position, height < 360 ? View.GONE : View.VISIBLE);
+        if (height < 320) views.setViewVisibility(R.id.widget_reminder_section, View.GONE);
+        views.setViewVisibility(R.id.widget_activity_section, sections.optBoolean("showActivity", true) && !compact ? View.VISIBLE : View.GONE);
+        views.setViewVisibility(R.id.widget_encouragement, compact ? View.GONE : View.VISIBLE);
         views.setTextViewText(R.id.widget_balance, balance(data, settings, locale));
+        views.setTextViewText(R.id.widget_position, financialPosition(data, settings, locale, en));
         HabitSummary habits = habits(data, today, en, locale);
         views.setTextViewText(R.id.widget_habits, habits.text);
+        if (height < 320) {
+            views.setInt(R.id.widget_habits, "setMaxLines", 1);
+            views.setTextViewText(R.id.widget_habits, habits.text.replace('\n', ' '));
+        }
         views.setProgressBar(R.id.widget_habit_progress, 10000, (int) Math.round(habits.percent * 100), false);
         views.setContentDescription(R.id.widget_habit_progress, Math.round(habits.percent) + "% " + (en ? "daily habit progress" : "de avance diario en hábitos"));
+        views.setTextViewText(R.id.widget_encouragement, habits.percent >= 100 ? (en ? "Today's habits complete. Well done!" : "Hábitos de hoy completos. ¡Bien hecho!") : habits.percent >= 50 ? (en ? "You're more than halfway there" : "Ya has recorrido la mitad del camino") : habits.percent > 0 ? (en ? "Every step counts. Keep moving." : "Cada avance cuenta. Sigue en movimiento.") : (en ? "A small step to start your day" : "Un pequeño paso para empezar tu día"));
         views.setTextViewText(R.id.widget_reminder, reminder(data, en, locale));
         MedicationSummary medication = medication(data, today, en);
         views.setTextViewText(R.id.widget_medication, medication.text);
+        if (height < 320) {
+            views.setInt(R.id.widget_medication, "setMaxLines", 1);
+            views.setTextViewText(R.id.widget_medication, medication.text.replace('\n', ' '));
+        }
         views.setImageViewResource(R.id.widget_medication_icon, medication.icon);
         views.setViewVisibility(R.id.widget_medication_icon, medication.present ? View.VISIBLE : View.GONE);
         views.setTextViewText(R.id.widget_activity, activity(data, today, en, locale));
         views.setOnClickPendingIntent(R.id.widget_root, open(context, "today", 710));
         views.setOnClickPendingIntent(R.id.widget_balance_section, open(context, "money", 711));
         views.setOnClickPendingIntent(R.id.widget_habits_section, open(context, "habits", 712));
-        views.setOnClickPendingIntent(R.id.widget_reminder_section, open(context, "today", 713));
+        views.setOnClickPendingIntent(R.id.widget_reminder_section, open(context, "reminders", 713));
         views.setOnClickPendingIntent(R.id.widget_add, open(context, "capture", 714));
-        views.setOnClickPendingIntent(R.id.widget_medication_section, open(context, "today", 716));
-        views.setOnClickPendingIntent(R.id.widget_activity_section, open(context, "today", 717));
+        views.setOnClickPendingIntent(R.id.widget_medication_section, open(context, "medication", 716));
+        views.setOnClickPendingIntent(R.id.widget_activity_section, open(context, "gym", 717));
+        views.setOnClickPendingIntent(R.id.widget_gym_shortcut, open(context, "gym", 718));
+        views.setOnClickPendingIntent(R.id.widget_food_shortcut, open(context, "nutrition", 719));
+        views.setOnClickPendingIntent(R.id.widget_refresh, PendingIntent.getBroadcast(context, 720, new Intent(context, MovenTodayWidget.class).setAction(REFRESH), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        applyTheme(context, views, settings);
         manager.updateAppWidget(id, views);
     }
 
@@ -162,6 +191,7 @@ public class MovenTodayWidget extends AppWidgetProvider {
         for (int i = 0; i < accounts.length(); i++) {
             JSONObject account = accounts.optJSONObject(i);
             if (account == null) continue;
+            if ("credit".equals(account.optString("type"))) continue;
             String code = currency(account.optString("currency", "USD"));
             totals.put(code, totals.getOrDefault(code, 0d) + accountBalance(data, account));
         }
@@ -178,16 +208,56 @@ public class MovenTodayWidget extends AppWidgetProvider {
                 totals.put(code, totals.getOrDefault(code, 0d) + signed);
             }
         }
-        if (totals.isEmpty()) totals.put(currency(settings.optString("currency", "USD")), 0d);
-        StringBuilder result = new StringBuilder();
-        for (Map.Entry<String, Double> entry : totals.entrySet()) {
-            if (result.length() > 0) result.append(" · ");
-            NumberFormat format = NumberFormat.getNumberInstance(locale);
-            format.setMinimumFractionDigits(2);
-            format.setMaximumFractionDigits(2);
-            result.append(entry.getKey()).append(" ").append(format.format(entry.getValue() / 100.0));
+        String code = currency(settings.optString("currency", "USD"));
+        NumberFormat format = NumberFormat.getNumberInstance(locale);
+        format.setMinimumFractionDigits(2); format.setMaximumFractionDigits(2);
+        return code + " " + format.format(totals.getOrDefault(code, 0d) / 100.0);
+    }
+
+    /** Assets/debt are kept separate per currency; credit limits are never assets. */
+    private static String financialPosition(JSONObject data, JSONObject settings, Locale locale, boolean en) {
+        String code = currency(settings.optString("currency", "USD"));
+        double assets = 0, debt = 0;
+        JSONArray accounts = list(data, "accounts");
+        for (int i = 0; i < accounts.length(); i++) {
+            JSONObject account = accounts.optJSONObject(i);
+            if (account == null || !code.equals(currency(account.optString("currency", "USD")))) continue;
+            double amount = accountBalance(data, account);
+            assets += Math.max(0, amount); debt += Math.max(0, -amount);
         }
-        return result.toString();
+        if (accounts.length() == 0) {
+            double legacy = 0;
+            JSONArray movements = list(data, "movements");
+            for (int i = 0; i < movements.length(); i++) {
+                JSONObject row = movements.optJSONObject(i);
+                if (row == null || !code.equals(currency(row.optString("currency", "USD")))) continue;
+                if ("income".equals(row.optString("type"))) legacy += integer(row, "cents");
+                if ("expense".equals(row.optString("type"))) legacy -= integer(row, "cents");
+            }
+            assets = Math.max(0, legacy); debt = Math.max(0, -legacy);
+        }
+        NumberFormat format = NumberFormat.getNumberInstance(locale);
+        format.setMinimumFractionDigits(2); format.setMaximumFractionDigits(2);
+        return code + (en ? " · Assets " : " · Patrimonio ") + format.format(assets / 100) + (en ? " · Debt " : " · Deuda ") + format.format(debt / 100)
+                + (en ? "\nNet " : "\nNeto ") + format.format((assets - debt) / 100);
+    }
+
+    private static void applyTheme(Context context, RemoteViews views, JSONObject settings) {
+        String mode = settings.optString("theme", "system"), palette = settings.optString("palette", "teal");
+        boolean dark = "dark".equals(mode) || ("system".equals(mode) && (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES);
+        int background, accent;
+        switch (palette) {
+            case "ocean": background = dark ? R.drawable.widget_ocean_dark : R.drawable.widget_ocean_light; accent = Color.parseColor(dark ? "#93CCFF" : "#175DA1"); break;
+            case "violet": background = dark ? R.drawable.widget_violet_dark : R.drawable.widget_violet_light; accent = Color.parseColor(dark ? "#D4B5FF" : "#6B3DB5"); break;
+            case "sunset": background = dark ? R.drawable.widget_sunset_dark : R.drawable.widget_sunset_light; accent = Color.parseColor(dark ? "#FFBD93" : "#9C471F"); break;
+            default: background = dark ? R.drawable.widget_teal_dark : R.drawable.widget_teal_light; accent = Color.parseColor(dark ? "#8DE0BD" : "#086052");
+        }
+        int text = Color.parseColor(dark ? "#F1F5FA" : "#172A3B"), muted = Color.parseColor(dark ? "#C3CFDA" : "#4C6172");
+        views.setInt(R.id.widget_root, "setBackgroundResource", background);
+        for (int section : new int[]{R.id.widget_balance_section, R.id.widget_habits_section, R.id.widget_reminder_section, R.id.widget_medication_section, R.id.widget_activity_section}) views.setInt(section, "setBackgroundResource", dark ? R.drawable.widget_card_dark : R.drawable.widget_card_light);
+        for (int label : new int[]{R.id.widget_title, R.id.widget_encouragement, R.id.widget_refresh, R.id.widget_gym_shortcut, R.id.widget_food_shortcut, R.id.widget_balance_section_arrow, R.id.widget_habits_section_arrow, R.id.widget_reminder_section_arrow, R.id.widget_medication_section_arrow, R.id.widget_activity_section_arrow}) views.setTextColor(label, accent);
+        for (int label : new int[]{R.id.widget_balance, R.id.widget_habits, R.id.widget_reminder, R.id.widget_medication, R.id.widget_activity}) views.setTextColor(label, text);
+        for (int label : new int[]{R.id.widget_date, R.id.widget_position, R.id.widget_balance_label, R.id.widget_habits_label, R.id.widget_reminder_label, R.id.widget_medication_label, R.id.widget_activity_label}) views.setTextColor(label, muted);
     }
 
     private static double positive(double value, double fallback) { return Double.isFinite(value) && value > 0 ? value : fallback; }
@@ -308,7 +378,7 @@ public class MovenTodayWidget extends AppWidgetProvider {
                 if (active == null || start.compareTo(active.optString("start")) >= 0) active = schedule;
             }
             if (active == null) continue;
-            JSONArray times = list(active, "times");
+            JSONArray times = medicationTimes(active, today);
             for (int j = 0; j < times.length(); j++) {
                 String time = times.optString(j);
                 String status = logs.optString(record.optString("id") + "|" + day + "|" + time, "pending");
@@ -321,7 +391,55 @@ public class MovenTodayWidget extends AppWidgetProvider {
         String type = medicationType(next.optString("medicationType"));
         result.present = true;
         result.icon = medicationIcon(type);
-        result.text = nextTime + " · " + medicationLabel(type, en) + "\n" + next.optString("name");
+        String occurrence = medicationContext(next, nextTime, en);
+        result.text = nextTime + " · " + (occurrence.isEmpty() ? medicationLabel(type, en) : occurrence) + "\n" + next.optString("name");
+        return result;
+    }
+
+    private static String medicationContext(JSONObject schedule, String time, boolean en) {
+        String frequency = schedule.optString("frequency");
+        JSONObject timing = object(schedule, "timing");
+        if ("every8h".equals(frequency)) return en ? "Every 8 hours" : "Cada 8 horas";
+        if ("wake-sleep".equals(frequency)) {
+            if (time.equals(timing.optString("wakeTime"))) return en ? "On waking" : "Al despertar";
+            if (time.equals(timing.optString("sleepTime"))) return en ? "At bedtime" : "Al dormir";
+        }
+        if ("after-meals".equals(frequency)) {
+            JSONArray meals = list(timing, "meals");
+            for (int i = 0; i < meals.length(); i++) try {
+                JSONObject meal = meals.optJSONObject(i);
+                if (meal == null || !time.equals(LocalTime.parse(meal.optString("time")).plusMinutes(meal.optInt("delayMinutes")).format(DateTimeFormatter.ofPattern("HH:mm")))) continue;
+                switch (meal.optString("meal")) {
+                    case "breakfast": return en ? "After breakfast" : "Tras el desayuno";
+                    case "lunch": return en ? "After lunch" : "Tras el almuerzo";
+                    case "dinner": return en ? "After dinner" : "Tras la cena";
+                    default: break;
+                }
+            } catch (Exception ignored) { }
+        }
+        return "";
+    }
+
+    /** Elapsed 8-hour cadence, matching medicationOccurrencesForDay across midnight and DST. */
+    private static JSONArray medicationTimes(JSONObject schedule, LocalDate day) {
+        if (!"every8h".equals(schedule.optString("frequency"))) return list(schedule, "times");
+        JSONArray result = new JSONArray();
+        try {
+            JSONObject timing = object(schedule, "timing");
+            LocalTime time = LocalTime.parse(timing.optString("anchorTime"));
+            ZoneId zone = ZoneId.systemDefault();
+            long origin;
+            if (!timing.optString("anchorAt").isEmpty()) origin = java.time.Instant.parse(timing.optString("anchorAt")).toEpochMilli();
+            else {
+                ZonedDateTime anchor = LocalDate.parse(schedule.optString("start")).atTime(time).atZone(zone);
+                if (!anchor.toLocalTime().equals(time)) return result;
+                origin = anchor.toInstant().toEpochMilli();
+            }
+            long interval = 8 * 60 * 60 * 1000L;
+            long beginning = day.atStartOfDay(zone).toInstant().toEpochMilli(), end = day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli();
+            long step = Math.max(0L, (long) Math.ceil((beginning - origin) / (double) interval));
+            for (long instant = origin + step * interval; instant < end; instant += interval) result.put(java.time.Instant.ofEpochMilli(instant).atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm")));
+        } catch (Exception ignored) { }
         return result;
     }
 

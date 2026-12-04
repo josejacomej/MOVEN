@@ -94,7 +94,7 @@ a { color: var(--primary); }
 .attention-row { display: flex; align-items: center; min-height: 62px; padding: 3px 7px 3px 0; }
 .attention-row + .attention-row { border-top: 1px solid #eaf0f7; }
 .attention-open { display: flex; width: 100%; min-width: 0; min-height: 54px; flex: 1; align-items: center; gap: 11px; padding: 6px 10px 6px 12px; text-align: left; background: transparent; border: 0; border-radius: 10px; }
-.attention-open:hover, .list-row:is(button):hover, .sheet-option:hover { background: #f2f7fd; }
+.attention-open:hover, .list-row:is(button):hover { background: #f2f7fd; }
 .leading { flex: none; display: inline-grid; width: 40px; height: 40px; place-items: center; color: var(--primary); background: var(--primary-soft); border-radius: 13px; }
 .leading.mint { color: #007551; background: #e1faec; }
 .leading.peach, .leading.rose { color: #ac2358; background: #ffe7f0; }
@@ -212,6 +212,11 @@ a { color: var(--primary); }
 .sheet-heading h2 { font-size: 25px; letter-spacing: -.04em; }
 .sheet-options { display: grid; gap: 3px; }
 .sheet-option { display: flex; align-items: center; width: 100%; gap: 12px; min-height: 56px; padding: 6px 9px; font-size: 15px; font-weight: 690; background: transparent; border: 0; border-radius: 13px; text-align: left; }
+.sheet-option { color: var(--text); }
+.sheet-option:is(:hover, :focus, :focus-visible, :active) { background: var(--primary-soft); color: var(--text); }
+.sheet-option:focus-visible { outline-color: var(--primary); outline-offset: -2px; }
+.sheet-option:is(:hover, :focus, :focus-visible, :active) > svg:last-child { color: var(--primary-dark); }
+.day-delete { align-self: start; justify-self: start; margin-top: 16px; }
 .sheet-option .leading { width: 36px; height: 36px; }
 .sheet-option > svg:last-child { margin-left: auto; color: var(--muted); }
 .toast-region { position: fixed; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 10; width: min(calc(100% - 28px), calc(var(--shell-width) - 30px)); pointer-events: none; justify-items: center; display: grid; }

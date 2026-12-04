@@ -1,0 +1,108 @@
+MOVEN 0.4.0 — ACTUALIZACIÓN MANUAL
+
+1. Abre tu app actual y exporta un respaldo JSON o Markdown desde Configuración → Tus datos.
+   Guárdalo fuera de la carpeta que vas a actualizar. Guarda tu código con Git:
+   git add -A
+   git commit -m "Respaldo antes de MOVEN 0.4"
+   Si no hay cambios pendientes, conserva el commit actual.
+
+2. Guarda las ediciones de VS Code y detén la vista previa con Ctrl+C.
+   Extrae el ZIP. Copia TODO el contenido de archivos dentro de:
+   C:\Users\jose2\OneDrive\Documentos\MOVEN
+   Combina carpetas y reemplaza los archivos del mismo nombre. Copia el contenido
+   de archivos, no una carpeta llamada archivos. También puedes reemplazar el
+   código de cada archivo a mano. Tu carpeta de OneDrive no se ha modificado aquí.
+   Conserva .git, package-lock.json, node_modules, android/local.properties y tus
+   claves de firma. Los recursos compilados se regeneran.
+
+3. En PowerShell, desde MOVEN, ejecuta una línea a la vez:
+   $env:Path = "C:\Program Files\nodejs;$env:Path"
+   npm.cmd install
+   npm.cmd test
+   .\iniciar.cmd Sincronizar
+   .\iniciar.cmd
+   npm install añadirá @capacitor/ios y actualizará tu package-lock.json.
+   Si un comando falla, detente y conserva el mensaje completo.
+
+4. Revisa en la vista previa:
+   - Tour inicial: explorar, continuar y omitir; se puede reabrir en Configuración.
+   - Petróleo, Océano, Violeta y Atardecer funcionan en claro y oscuro.
+   - Tarjeta con deuda: el efectivo no baja; aparecen patrimonio, deuda y neto.
+   - Pagar la tarjeta mediante transferencia reduce efectivo y deuda sin crear
+     otro gasto. El límite de crédito no cuenta como patrimonio.
+   - Medicación: diaria, cada 8 horas, personalizada, despertar/dormir o comidas.
+   - Menú + legible al seleccionar una opción en modo oscuro.
+   - Frecuencia diaria o cada 2/3 horas dentro de una franja.
+   - Recordatorio nuevo: no admite fechas ni horas pasadas.
+   - Editar o eliminar en cada módulo; cancelar conserva el registro.
+   - Confirma primero eliminaciones usando la demostración con datos ficticios.
+   - Restablecer toda la app debe pedir BORRAR y volver vacía. Pruébalo con datos
+     ficticios; es una eliminación real si lo confirmas en tu perfil personal.
+   Detén la vista previa con Ctrl+C antes de compilar Android.
+
+5. Genera e instala el APK:
+   .\iniciar.cmd Diagnostico
+   .\iniciar.cmd Android
+   El archivo será builds\MOVEN-debug.apk. Instálalo sobre tu versión actual,
+   usando la misma firma de desarrollo y sin desinstalarla.
+   JDK 25 sigue siendo el Java de Gradle; MOVEN_JDK21 apunta al JDK 21 adicional.
+   Esta actualización conserva la solución de API 37.0 de tu diagnóstico.
+
+6. PRUEBA NECESARIA EN EL TELÉFONO:
+   a) Configuración → Activar notificaciones → Guardar. Concede el permiso.
+   b) Activa Usar horarios precisos y pulsa Guardar y revisar horarios precisos.
+      Autoriza Alarmas y recordatorios en Android y vuelve a MOVEN.
+   c) Comprueba el estado y abre Diagnóstico de los avisos.
+   d) Probar aviso en 2 minutos: deja la app en segundo plano y bloquea pantalla.
+   e) Repite por separado quitándola de recientes. En tu Honor 600e revisa Inicio
+      de aplicaciones/Batería de MOVEN si deja de llegar al cerrarla de recientes.
+      La gestión del fabricante puede intervenir; no se puede garantizar desde
+      el código. No uses Forzar detención como prueba de entrega normal.
+   f) Crea un recordatorio próximo, programa una medicación y prueba la frecuencia.
+   g) Borra la medicación de prueba y verifica que desaparece de Hoy e Historial.
+   h) Añade MOVEN Hoy desde Configuración. El widget grande incluye accesos,
+      avance y mensajes de progreso. Si conservas uno antiguo, quita solo ese
+      widget y añádelo de nuevo; la app y sus datos se conservan.
+   Si falla algo, comparte el texto de Diagnóstico de los avisos, el modelo,
+   Android/MagicOS y si ocurrió en segundo plano o tras quitar de recientes.
+
+7. Guarda y sube la actualización después de comprobarla:
+   git status
+   git add -A
+   git commit -m "MOVEN 0.4: crédito, medicación, temas, tour y correcciones"
+   git push origin main
+   Release: v0.4.0 sobre main. Adjunta MOVEN-debug.apk después de probarlo.
+   El título y la descripción están en NOTAS-RELEASE-v0.4.txt.
+
+IMPORTAR DESDE LA VERSIÓN 3
+Instalar el APK encima de la app con la misma firma conserva los datos: no hace
+falta importar ni desinstalar. Conserva de todos modos tu respaldo externo.
+En una instalación vacía, abre Configuración → Exportar e importar, selecciona
+el Markdown COMPLETO de MOVEN 0.3, elige Reemplazar y revisa los conteos.
+Confirma la casilla y la importación. Si ya añadiste registros nuevos en v4,
+Combinar conserva los actuales con el mismo ID y añade los que faltan.
+Combinar el mismo respaldo no vuelve a duplicar los registros.
+
+Las tarjetas de v3 conservan saldo, movimientos e historial. Aparecerá Completar
+datos de la tarjeta si faltan límite, corte o pago. Rellénalos desde Dinero →
+Cuentas; no vuelvas a introducir la deuda como gasto. Combinar un respaldo viejo
+conserva los datos nuevos de la tarjeta actual. Reemplazar recupera los datos
+antiguos del archivo. Puedes deshacer la última importación.
+Los horarios anteriores mantienen sus horas como Horas personalizadas.
+Un documento recortado o editado sin el bloque JSON no es un respaldo válido;
+la app lo rechaza antes de cambiar tus registros. Límite del archivo: 10 MB.
+
+IPHONE
+La carpeta ios contiene el proyecto de Xcode, con icono y privacidad de MOVEN.
+Consulta README-IOS.md: necesitas un Mac con Xcode 27 o posterior para compilar,
+firmar y probar. En el Mac usa npm install y npm run ios:open. Esta entrega no
+incluye un IPA instalado o firmado; los widgets actuales son de Android.
+
+VALIDACIÓN
+203 pruebas automatizadas aprobadas y compilación web correcta. Importación desde un Markdown
+generado con el exportador ORIGINAL de v3 probada, con todos los módulos,
+saldos, historiales y ajustes; también se comprobó la importación en la interfaz.
+Flujos móviles probados a 360 px y XML/recursos nativos revisados. Los nuevos
+horarios y el widget necesitan además la prueba en tu teléfono. La entrega de notificaciones
+con MOVEN cerrada necesita la prueba real indicada arriba. El APK nuevo no pudo
+compilarse en este entorno por falta de acceso de lectura al SDK de tu cuenta.

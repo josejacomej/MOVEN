@@ -31,3 +31,11 @@
 :root[data-theme="dark"] .tab.active { background:transparent; color:var(--primary-dark); }
 :root[data-theme="dark"] .tab:hover { background:#22364a; }
 :root[data-theme="dark"] .today-date { color:var(--muted); }
+:root[data-theme="dark"] :is(.sheet-option,.attention-open,.list-row:is(button),.module-card,.glance-card,.icon-btn,.section-link):is(:hover,:focus-visible,:active) { background:#263e4b; color:var(--text); border-color:var(--line); }
+:root[data-theme="dark"] .sheet-option:focus { background:#263e4b; color:var(--text); }
+:root[data-theme="dark"] .sheet-option:is(:hover,:focus,:focus-visible,:active) > svg:last-child { color:#a5efd0; }
+:root[data-theme="dark"] .btn-primary:is(:hover,:focus-visible,:active) { background:#a5efd0; color:#0b3027; }
+:root[data-theme="dark"] .btn-secondary:is(:hover,:focus-visible,:active) { background:#355c4a; border-color:#7db59c; color:#effff6; }
+:root[data-theme="dark"] .btn-danger:is(:hover,:focus-visible,:active) { background:#623b47; color:#ffd0d6; }
+:root[data-theme="dark"] :is(input,textarea)::selection { color:#082a22; background:#a5efd0; }
+:root[data-theme="dark"] .habit-exact-form input:focus { border-color:#8de0bd; outline:2px solid #8de0bd; outline-offset:2px; }
