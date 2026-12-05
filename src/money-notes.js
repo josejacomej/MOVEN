@@ -116,14 +116,18 @@ export function registerMoneyNotes(app) {
     app.go('money', moneyParams(month, view, currency), { replace: true });
   }
 
-  function budgetCard({ id, category, limit, spent, available, currency }) {
-    currency = normalizeCurrency(currency);
+  function budgetCard(budget) {
+    const { id, limit, spent, available } = budget;
+    const currency = normalizeCurrency(budget.currency);
+    const category = app.state.moneyCategories.find((item) => item.id === budget.categoryId);
+    const subcategory = category?.subcategories.find((item) => item.id === budget.subcategoryId);
+    const label = [categoryLabel(category?.name ?? budget.category), subcategory?.name ?? budget.subcategory].filter(Boolean).join(' · ');
     return `<button type="button" class="card lm-budget-card" ${nav('budget-edit', { id })}>
       <span class="lm-budget-heading"><span class="leading mint">${icon('target', 19)}</span>
-        <span class="row-copy"><strong class="row-title">${esc(category)}</strong><span class="row-meta">${t('Límite', 'Limit')} ${esc(app.currency(limit, currency))}</span></span>
+        <span class="row-copy"><strong class="row-title">${esc(label)}</strong><span class="row-meta">${t('Límite', 'Limit')} ${esc(app.currency(limit, currency))}</span></span>
         <span class="lm-movement-chevron">${icon('chevron-right', 16)}</span>
       </span>
-      <progress class="lm-budget-meter${available < 0 ? ' over-limit' : ''}" max="${limit}" value="${Math.min(spent, limit)}" aria-label="${esc(t('Presupuesto usado de ', 'Budget used for ') + category)}"></progress>
+      <progress class="lm-budget-meter${available < 0 ? ' over-limit' : ''}" max="${limit}" value="${Math.min(spent, limit)}" aria-label="${esc(t('Presupuesto usado de ', 'Budget used for ') + label)}"></progress>
       <span class="lm-budget-amounts"><span>${t('Gastado', 'Spent')} <strong>${esc(app.currency(spent, currency))}</strong></span>
         <span class="${available < 0 ? 'negative' : 'positive'}">${available < 0 ? t('Excedido', 'Over budget') : t('Disponible', 'Available')} <strong>${esc(app.currency(Math.abs(available), currency))}</strong></span></span>
     </button>`;
@@ -144,11 +148,12 @@ export function registerMoneyNotes(app) {
       const account = app.state.accounts.find((item) => item.id === movement.accountId);
       const category = app.state.moneyCategories.find((item) => item.id === movement.categoryId);
       const subcategory = category?.subcategories.find((item) => item.id === movement.subcategoryId);
-      const metadata = [movement.memo && categoryLabel(category?.name ?? movement.category), subcategory?.name ?? movement.subcategory, account?.name, app.date(movement.date)].filter(Boolean).join(' · ');
+      const categoryName = categoryLabel(category?.name ?? movement.category);
+      const metadata = [movement.memo && categoryName, subcategory?.name ?? movement.subcategory, account?.name, app.date(movement.date)].filter(Boolean).join(' · ');
       return `
         <button type="button" class="list-row lm-movement-row" ${nav('movement-edit', { id: movement.id, month })}>
           <span class="leading ${isIncome ? 'lm-money-income' : 'lm-money-expense'}">${icon(isIncome ? 'arrow-down-left' : 'arrow-up-right', 19)}</span>
-          <span class="row-copy"><span class="row-title">${esc(movement.memo || movement.category)}</span><span class="row-meta">${esc(metadata)}</span></span>
+          <span class="row-copy"><span class="row-title">${esc(movement.memo || categoryName)}</span><span class="row-meta">${esc(metadata)}</span></span>
           <span class="lm-movement-amount ${isIncome ? 'positive' : ''}">${isIncome ? '+' : '−'}${esc(app.currency(movement.cents, recordCurrency(movement)))}</span>
           <span class="lm-movement-chevron">${icon('chevron-right', 16)}</span>
         </button>`;

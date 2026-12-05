@@ -1,0 +1,19 @@
+Tag: v0.4.1
+Título: MOVEN 0.4.1 — Horarios que se actualizan desde hoy
+
+La medicación ahora permite intervalos de 4, 6, 8, 10 y 12 horas. Las tomas
+continúan durante la noche y entre días, según la primera hora que registres.
+
+Corregimos la edición de medicamentos: puedes aplicar cambios desde hoy y
+verlos en los pendientes, las recomendaciones, el widget y los avisos. Las
+tomas ya confirmadas u omitidas conservan sus datos originales. También puedes
+programar un cambio para una fecha futura.
+
+La ayuda sobre notificaciones pasó a Preguntas frecuentes. Se mantienen los
+controles y el diagnóstico, con respuestas plegadas para consultar cuando
+necesites ayuda. Además, al renombrar categorías o subcategorías de dinero,
+movimientos y presupuestos muestran sus nombres actualizados.
+
+Exporta un respaldo antes de actualizar e instala el APK con la misma firma
+sobre tu versión actual. Los respaldos de las versiones 0.3 y 0.4 siguen siendo
+compatibles con esta entrega.

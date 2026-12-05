@@ -2,7 +2,7 @@ import { SUPPORTED_CURRENCIES } from './finance-settings.js';
 import { EXERCISE_CATALOG } from './exercise-catalog.js';
 import { EXERCISE_PATTERNS } from './exercise-visuals.js';
 import { medicationTypes } from './medication-types.js';
-import { validateMedicationTiming, medicationOccurrencesForDay } from './medication-schedule.js';
+import { validateMedicationTiming, medicationOccurrencesForDay, medicationIntervalHours } from './medication-schedule.js';
 import { missingCreditDetails } from './finance-ledger.js';
 
 export const BACKUP_SCHEMA_VERSION = 2;
@@ -347,6 +347,19 @@ export function validateBackupState(input) {
       if (new Set(schedule.times).size !== schedule.times.length) fail('date', `${q}.times`);
       if (!validateMedicationTiming(schedule)) fail('value', `${q}.timing`);
     });
+    if (Object.hasOwn(r,'doseSnapshots')) {
+      if(!object(r.doseSnapshots))fail('structure',`${p}.doseSnapshots`);
+      if(Object.keys(r.doseSnapshots).length>MAX_TOTAL_RECORDS)fail('count',`${p}.doseSnapshots`);
+      for(const[key,snapshot]of Object.entries(r.doseSnapshots)){
+        const [date,doseTime,...extra]=key.split('|'),q=`${p}.doseSnapshots.${key}`;
+        if(extra.length)fail('reference',q);
+        day(date,q);time(doseTime,q);
+        if(!object(snapshot))fail('structure',q);
+        text(snapshot.name,`${q}.name`,true);text(snapshot.dose,`${q}.dose`);
+        choice(snapshot.medicationType,medicationTypes.map(item=>item.type),`${q}.medicationType`);
+        if(!['taken','omitted'].includes(state.medicationLog[`${r.id}|${key}`]))fail('reference',q);
+      }
+    }
   }
   for (const [key, status] of Object.entries(state.medicationLog)) {
     const [medicationId, date, doseTime, ...extra] = key.split('|');
@@ -357,8 +370,10 @@ export function validateBackupState(input) {
     const schedule = medication?.schedules.findLast(entry => entry.start <= date);
     // Interval log keys are snapshots of local wall time when confirmed. Travel
     // must not invalidate those historical records in a different time zone.
-    const intervalHistory = schedule?.frequency === 'every8h' && (!schedule.end || date <= schedule.end);
-    if (!schedule || (!intervalHistory && !medicationOccurrencesForDay(schedule, date).some(entry => entry.time === doseTime))) fail('reference', `medicationLog.${key}`);
+    const intervalHistory = !!medicationIntervalHours(schedule) && (!schedule.end || date <= schedule.end);
+    const snapshot=medication?.doseSnapshots?.[`${date}|${doseTime}`];
+    const recordedSnapshot=snapshot&&['taken','omitted'].includes(status);
+    if (!recordedSnapshot && (!schedule || (!intervalHistory && !medicationOccurrencesForDay(schedule, date).some(entry => entry.time === doseTime)))) fail('reference', `medicationLog.${key}`);
   }
   for (const [i, r] of state.calendarEvents.entries()) {
     const p = `calendarEvents.${i}`; text(r.title, `${p}.title`, true); text(r.notes, `${p}.notes`);

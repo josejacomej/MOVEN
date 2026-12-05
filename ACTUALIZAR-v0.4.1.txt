@@ -1,0 +1,81 @@
+MOVEN 0.4.1 — ACTUALIZACIÓN MANUAL DESDE 0.4.0
+
+1. Exporta un respaldo JSON o Markdown completo desde tu app y guárdalo fuera
+   del proyecto. Guarda también tus cambios actuales con Git si los hay.
+
+2. Guarda los archivos de VS Code y detén la vista previa con Ctrl+C.
+   Extrae el ZIP y copia TODO el contenido de archivos dentro de:
+   C:\Users\jose2\OneDrive\Documentos\MOVEN
+   Combina las carpetas y reemplaza los archivos con el mismo nombre.
+   Incluye src/medication-history.js: es un archivo nuevo necesario.
+   Este ZIP contiene cambios completos de código, no un proyecto independiente.
+   Conserva .git, package-lock.json, node_modules, android/local.properties
+   y tus claves de firma. Aquí no se ha modificado tu carpeta de OneDrive.
+
+3. En PowerShell, desde MOVEN, ejecuta una línea a la vez:
+   $env:Path = "C:\Program Files\nodejs;$env:Path"
+   npm.cmd install
+   npm.cmd test
+   .\iniciar.cmd
+   npm install solo actualiza la versión del paquete en tu lockfile; esta
+   actualización no incorpora dependencias nuevas.
+
+4. Prueba en la demostración con datos ficticios:
+   .\iniciar.cmd Demo
+   - Confirma una toma y después cambia nombre, tipo, indicaciones y hora desde
+     hoy. La toma confirmada conserva sus datos; los pendientes de hoy cambian.
+   - Reabre la medicación: debe mostrar los datos que acabas de guardar.
+   - Prueba 4, 6, 8, 10 y 12 horas. Cada 10 horas continúa entre días:
+     por ejemplo, 09:00 y 19:00, luego 05:00 y 15:00 al día siguiente.
+   - Elige una fecha futura en Aplicar cambios desde: hasta esa fecha se conserva
+     el horario actual. Los cambios futuros se pueden abrir desde Medicación.
+   - Abre Preguntas frecuentes en Configuración. Se conservaron los controles,
+     el estado y el diagnóstico de notificaciones.
+   - Renombra una categoría o subcategoría: movimientos y presupuestos deben
+     mostrar el nombre actualizado, conservando importes y saldos.
+   - Exporta un respaldo después de editar y recupera los datos en la demo.
+   Detén la vista previa con Ctrl+C antes del siguiente paso.
+
+5. Genera el APK:
+   .\iniciar.cmd Android
+   Este comando compila la web, sincroniza Android y genera el APK.
+   Archivo: builds\MOVEN-debug.apk
+   Instálalo encima de tu versión actual con la misma firma, sin desinstalar.
+   Versión visible: 0.4.1. Código interno Android: 5.
+
+6. En tu teléfono verifica una edición para hoy y un aviso de medicación próximo.
+   Comprueba que el horario anterior desaparece de pendientes y del widget.
+   Comprueba también el aviso de prueba y la nueva frecuencia con la app en
+   segundo plano. Los permisos de notificaciones existentes se conservan.
+
+7. Después de probar, guarda y sube el código:
+   git status
+   git add -A
+   git commit -m "MOVEN 0.4.1: intervalos y edición de medicación, FAQ y categorías"
+   git push origin main
+   Crea la release con tag v0.4.1 y adjunta el APK que acabas de probar.
+   Título y descripción: NOTAS-RELEASE-v0.4.1.txt.
+
+DATOS E HISTORIAL
+Los respaldos anteriores de MOVEN 0.3 y 0.4 siguen siendo compatibles. Se
+conservan las cuentas, movimientos y demás módulos. Las tomas confirmadas u
+omitidas mantienen una copia de nombre, indicaciones y presentación al editar.
+Los pendientes retirados no quedan como referencias huérfanas en el respaldo.
+Para restaurar un respaldo nuevo con los intervalos de esta entrega, utiliza
+MOVEN 0.4.1 o una versión posterior compatible.
+
+IPHONE
+En el Mac, desde el proyecto completo actualizado:
+   npm install
+   npm test
+   npm run ios:open
+Xcode conserva el identificador y utiliza versión 0.4.1, build 5.
+Consulta README-IOS.md para firma e instalación. No se entrega un IPA firmado.
+
+VALIDACIÓN
+225 pruebas automatizadas aprobadas, compilación web y sincronización Android
+correctas. La lógica Java real de los intervalos del widget se comprobó con
+47 verificaciones en JDK, incluidas medianoche, zonas horarias y cambios de hora.
+La edición inmediata, la toma anterior conservada y la FAQ se probaron en el
+navegador a 360 px. El APK y los avisos de esta versión necesitan la prueba real
+en tu teléfono; la lectura del SDK de tu cuenta está bloqueada en este entorno.

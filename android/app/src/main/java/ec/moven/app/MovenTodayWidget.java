@@ -399,7 +399,8 @@ public class MovenTodayWidget extends AppWidgetProvider {
     private static String medicationContext(JSONObject schedule, String time, boolean en) {
         String frequency = schedule.optString("frequency");
         JSONObject timing = object(schedule, "timing");
-        if ("every8h".equals(frequency)) return en ? "Every 8 hours" : "Cada 8 horas";
+        int hours = medicationIntervalHours(schedule);
+        if (hours > 0) return en ? "Every " + hours + " hours" : "Cada " + hours + " horas";
         if ("wake-sleep".equals(frequency)) {
             if (time.equals(timing.optString("wakeTime"))) return en ? "On waking" : "Al despertar";
             if (time.equals(timing.optString("sleepTime"))) return en ? "At bedtime" : "Al dormir";
@@ -420,9 +421,21 @@ public class MovenTodayWidget extends AppWidgetProvider {
         return "";
     }
 
-    /** Elapsed 8-hour cadence, matching medicationOccurrencesForDay across midnight and DST. */
+    private static int medicationIntervalHours(JSONObject schedule) {
+        switch (schedule.optString("frequency")) {
+            case "every4h": return 4;
+            case "every6h": return 6;
+            case "every8h": return 8;
+            case "every10h": return 10;
+            case "every12h": return 12;
+            default: return 0;
+        }
+    }
+
+    /** Elapsed-hour cadence, matching medicationOccurrencesForDay across midnight and DST. */
     private static JSONArray medicationTimes(JSONObject schedule, LocalDate day) {
-        if (!"every8h".equals(schedule.optString("frequency"))) return list(schedule, "times");
+        int hours = medicationIntervalHours(schedule);
+        if (hours == 0) return list(schedule, "times");
         JSONArray result = new JSONArray();
         try {
             JSONObject timing = object(schedule, "timing");
@@ -435,7 +448,7 @@ public class MovenTodayWidget extends AppWidgetProvider {
                 if (!anchor.toLocalTime().equals(time)) return result;
                 origin = anchor.toInstant().toEpochMilli();
             }
-            long interval = 8 * 60 * 60 * 1000L;
+            long interval = hours * 60 * 60 * 1000L;
             long beginning = day.atStartOfDay(zone).toInstant().toEpochMilli(), end = day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli();
             long step = Math.max(0L, (long) Math.ceil((beginning - origin) / (double) interval));
             for (long instant = origin + step * interval; instant < end; instant += interval) result.put(java.time.Instant.ofEpochMilli(instant).atZone(zone).format(DateTimeFormatter.ofPattern("HH:mm")));

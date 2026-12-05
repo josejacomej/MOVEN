@@ -1,6 +1,6 @@
 # MOVEN para iPhone
 
-La versión 0.4.0 incluye el proyecto iOS de Capacitor 9 y sus cinco plugins: App, Preferences, Local Notifications, Filesystem y Share. Comparte las pantallas y registros del proyecto web. El código está preparado para compilarse en un Mac; esta entrega hecha en Windows no contiene un IPA firmado ni acredita una prueba en un iPhone.
+La versión 0.4.1 incluye el proyecto iOS de Capacitor 9 y sus cinco plugins: App, Preferences, Local Notifications, Filesystem y Share. Comparte las pantallas y registros del proyecto web. El código está preparado para compilarse en un Mac; esta entrega hecha en Windows no contiene un IPA firmado ni acredita una prueba en un iPhone.
 
 ## Preparar el Mac
 

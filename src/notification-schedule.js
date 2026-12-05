@@ -122,7 +122,15 @@ export function shouldDismissDelivered(notification, state, settings) {
   const preferences = settings?.notifications ?? {};
   if (!preferences.enabled || preferences[kind] === false) return true;
   if (kind === 'reminders') return inactive((state.reminders ?? []).find(record => record.id === recordId));
-  if (kind === 'medication') return inactive((state.medication ?? []).find(record => record.id === recordId)) || !!(state.medicationLog?.[key] && state.medicationLog[key] !== 'pending');
+  if (kind === 'medication') {
+    const record=(state.medication ?? []).find(record => record.id === recordId);
+    if(inactive(record)||!!(state.medicationLog?.[key]&&state.medicationLog[key]!=='pending'))return true;
+    const [,day,time]=String(key??'').split('|');
+    if(!day||!time)return false;
+    const schedule=activeMedicationSchedule(record,day);
+    if(!schedule||!medicationOccurrencesForDay(schedule,day).some(entry=>entry.time===time))return true;
+    return notification.title!==schedule.name || (notification.extra.medicationType&&notification.extra.medicationType!==normalizeMedicationType(schedule.medicationType));
+  }
   return false;
 }
 

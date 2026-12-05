@@ -27,7 +27,7 @@ function harness(state = {}) {
   } };
 }
 
-test('un respaldo v3 conserva exactamente horas, pauta e historial y migra de forma idempotente', () => {
+test('un respaldo v3 conserva exactamente horas, pauta e historial y migra de forma idempotente', async () => {
   const old = { start: '2026-12-01', name: 'Original', dose: 'Texto libre', times: ['20:30', '09:00'] };
   assert.equal(validateMedicationTiming(old), true);
   const state = { medication: [{ id: 'old', schedules: [structuredClone(old)] }], medicationLog: { 'old|2026-12-03|09:00': 'taken' } };
@@ -41,14 +41,14 @@ test('un respaldo v3 conserva exactamente horas, pauta e historial y migra de fo
   assert.deepEqual(normalizeMedicationSchedule(structuredClone(old)).times, old.times);
 });
 
-test('una toma diaria y horarios personalizados tienen horas únicas y validadas', () => {
+test('una toma diaria y horarios personalizados tienen horas únicas y validadas', async () => {
   assert.deepEqual(createMedicationTiming('daily', { time: '09:00' }).times, ['09:00']);
   assert.deepEqual(createMedicationTiming('custom', {}, ['22:00', '08:00']).times, ['08:00', '22:00']);
   for (const bad of ['25:00', '9:00', '', null]) assert.equal(createMedicationTiming('daily', { time: bad }), null);
   assert.equal(createMedicationTiming('custom', {}, ['09:00', '09:00']), null);
 });
 
-test('cada ocho horas comienza en la primera toma y continúa durante la noche sin inventar tomas previas', () => {
+test('cada ocho horas comienza en la primera toma y continúa durante la noche sin inventar tomas previas', async () => {
   const value = schedule('every8h', { anchorTime: '20:00' });
   assert.deepEqual(value.times, ['04:00', '12:00', '20:00']);
   assert.deepEqual(times(value), ['20:00']);
@@ -56,7 +56,7 @@ test('cada ocho horas comienza en la primera toma y continúa durante la noche s
   assert.deepEqual(times(value, '2026-12-03'), []);
 });
 
-test('cada ocho horas conserva ocho horas reales al cruzar un cambio de horario', () => {
+test('cada ocho horas conserva ocho horas reales al cruzar un cambio de horario', async () => {
   const previous = process.env.TZ;
   try {
     process.env.TZ = 'America/New_York';
@@ -68,7 +68,7 @@ test('cada ocho horas conserva ocho horas reales al cruzar un cambio de horario'
   } finally { if (previous === undefined) delete process.env.TZ; else process.env.TZ = previous; }
 });
 
-test('la alarma conserva la segunda 01:30 del cambio de horario de otoño y ocho horas exactas', () => {
+test('la alarma conserva la segunda 01:30 del cambio de horario de otoño y ocho horas exactas', async () => {
   const previous = process.env.TZ;
   try {
     process.env.TZ = 'America/New_York';
@@ -84,7 +84,7 @@ test('la alarma conserva la segunda 01:30 del cambio de horario de otoño y ocho
   } finally { if (previous === undefined) delete process.env.TZ; else process.env.TZ = previous; }
 });
 
-test('la primera toma UTC se conserva al viajar entre zonas horarias y el intervalo sigue siendo de ocho horas', () => {
+test('la primera toma UTC se conserva al viajar entre zonas horarias y el intervalo sigue siendo de ocho horas', async () => {
   const helper = new URL('../src/medication-schedule.js', import.meta.url).href;
   const run = (zone, source) => JSON.parse(execFileSync(process.execPath, ['--input-type=module', '-e', source], { env: { ...process.env, TZ: zone }, encoding: 'utf8' }));
   const created = run('America/Guayaquil', `import {createMedicationTiming,anchorMedicationTiming} from ${JSON.stringify(helper)};const timing=anchorMedicationTiming('2026-12-04',createMedicationTiming('every8h',{anchorTime:'20:00'}));console.log(JSON.stringify({start:'2026-12-04',...timing}));`);
@@ -99,26 +99,26 @@ test('la primera toma UTC se conserva al viajar entre zonas horarias y el interv
   assert.equal(createMedicationTiming('every8h', created.timing).timing.anchorAt, created.timing.anchorAt);
 });
 
-test('el formulario guarda un ancla UTC nueva y no la altera al editar una pauta futura sin cambiar su inicio', () => {
+test('el formulario guarda un ancla UTC nueva y no la altera al editar una pauta futura sin cambiar su inicio', async () => {
   const h = harness();
-  h.submit({ ...base, start: '2026-12-05', frequency: 'every8h', anchorTime: '20:00' });
+  await h.submit({ ...base, start: '2026-12-05', frequency: 'every8h', anchorTime: '20:00' });
   const original = structuredClone(h.app.state.medication[0].schedules[0]);
   assert.match(original.timing.anchorAt, /Z$/);
   assert.equal(validateMedicationTiming(original), true);
-  h.submit({ ...base, id: 'new-med', name: 'Nombre corregido', start: original.start, frequency: 'every8h', anchorTime: '20:00' });
+  await h.submit({ ...base, id: 'new-med', name: 'Nombre corregido', start: original.start, frequency: 'every8h', anchorTime: '20:00' });
   assert.equal(h.app.state.medication[0].schedules[0].timing.anchorAt, original.timing.anchorAt);
   const changed = anchorMedicationTiming(original.start, createMedicationTiming('every8h', { anchorTime: '19:00' }), original);
   assert.notEqual(changed.timing.anchorAt, original.timing.anchorAt);
 });
 
-test('al despertar y al dormir usa horas del usuario y contexto en ambos idiomas', () => {
+test('al despertar y al dormir usa horas del usuario y contexto en ambos idiomas', async () => {
   const value = schedule('wake-sleep', { wakeTime: '06:45', sleepTime: '23:15' });
   assert.deepEqual(times(value), ['06:45', '23:15']);
   assert.deepEqual(medicationOccurrencesForDay(value, today, 'en').map(entry => entry.context), ['On waking', 'At bedtime']);
   assert.equal(createMedicationTiming('wake-sleep', { wakeTime: '08:00', sleepTime: '08:00' }), null);
 });
 
-test('después de comidas calcula solo las seleccionadas y valida retrasos, duplicados y medianoche', () => {
+test('después de comidas calcula solo las seleccionadas y valida retrasos, duplicados y medianoche', async () => {
   const value = schedule('after-meals', { meals: [{ meal: 'dinner', time: '19:20', delayMinutes: 20 }, { meal: 'breakfast', time: '07:30', delayMinutes: 0 }] });
   assert.deepEqual(times(value), ['07:30', '19:40']);
   assert.deepEqual(medicationOccurrencesForDay(value, today).map(entry => entry.context), ['Después del desayuno', 'Después de la cena']);
@@ -126,7 +126,7 @@ test('después de comidas calcula solo las seleccionadas y valida retrasos, dupl
   for (const meals of invalid) assert.equal(createMedicationTiming('after-meals', { meals }), null);
 });
 
-test('el validador de respaldo rechaza metadatos que contradicen las horas o frecuencias desconocidas', () => {
+test('el validador de respaldo rechaza metadatos que contradicen las horas o frecuencias desconocidas', async () => {
   const value = schedule('daily', { time: '09:00' });
   assert.equal(validateMedicationTiming(value), true);
   assert.equal(validateMedicationTiming({ ...value, times: ['10:00'] }), false);
@@ -134,7 +134,7 @@ test('el validador de respaldo rechaza metadatos que contradicen las horas o fre
   assert.equal(validateMedicationTiming({ ...base, times: ['09:00'], timing: {} }), false);
 });
 
-test('el formulario guarda las cinco frecuencias y conserva horas resueltas para el widget', () => {
+test('el formulario guarda las cinco frecuencias y conserva horas resueltas para el widget', async () => {
   const examples = [
     { frequency: 'daily', dailyTime: '10:00' },
     { frequency: 'every8h', anchorTime: '07:00' },
@@ -144,7 +144,7 @@ test('el formulario guarda las cinco frecuencias y conserva horas resueltas para
   ];
   for (const fields of examples) {
     const h = harness();
-    h.submit({ ...base, ...fields });
+    await h.submit({ ...base, ...fields });
     const saved = h.app.state.medication[0].schedules[0];
     assert.equal(saved.frequency, fields.frequency);
     assert.equal(validateMedicationTiming(saved), true);
@@ -156,28 +156,28 @@ test('el formulario guarda las cinco frecuencias y conserva horas resueltas para
   assert.match(html, /aunque no registres la comida/);
 });
 
-test('editar la frecuencia conserva la pauta efectiva, registros antiguos y fecha futura', () => {
+test('editar la frecuencia conserva la pauta efectiva, registros antiguos y fecha futura', async () => {
   const previous = { ...base, start: '2026-12-01', times: ['09:00'] };
   const h = harness({ medication: [{ id: 'med', schedules: [previous] }], medicationLog: { 'med|2026-12-03|09:00': 'taken' } });
-  h.submit({ ...base, id: 'med', start: '2026-12-05', frequency: 'every8h', anchorTime: '20:00' });
+  await h.submit({ ...base, id: 'med', start: '2026-12-05', frequency: 'every8h', anchorTime: '20:00' });
   assert.equal(h.app.state.medication[0].schedules.length, 2);
   assert.equal(medicationDoseList(h.app.state, '2026-12-03')[0].status, 'taken');
   assert.deepEqual(medicationDoseList(h.app.state, today).map(entry => entry.time), ['09:00']);
   assert.deepEqual(medicationDoseList(h.app.state, '2026-12-05').map(entry => entry.time), ['20:00']);
 });
 
-test('una pauta inválida no modifica registros ni permite confirmar una toma anterior al ancla', () => {
+test('una pauta inválida no modifica registros ni permite confirmar una toma anterior al ancla', async () => {
   const h = harness();
-  h.submit({ ...base, frequency: 'wake-sleep', wakeTime: '08:00', sleepTime: '08:00' });
+  await h.submit({ ...base, frequency: 'wake-sleep', wakeTime: '08:00', sleepTime: '08:00' });
   assert.equal(h.app.state.medication.length, 0);
-  h.submit({ ...base, frequency: 'every8h', anchorTime: '20:00' });
-  h.actions.get('medication-status')({ id: 'new-med', day: today, time: '04:00', status: 'taken' });
+  await h.submit({ ...base, frequency: 'every8h', anchorTime: '20:00' });
+  await h.actions.get('medication-status')({ id: 'new-med', day: today, time: '04:00', status: 'taken' });
   assert.deepEqual(h.app.state.medicationLog, {});
-  h.actions.get('medication-status')({ id: 'new-med', day: today, time: '20:00', status: 'taken' });
+  await h.actions.get('medication-status')({ id: 'new-med', day: today, time: '20:00', status: 'taken' });
   assert.equal(h.app.state.medicationLog['new-med|2026-12-04|20:00'], 'taken');
 });
 
-test('Hoy, historial y notificaciones comparten las mismas ocurrencias y omiten las confirmadas', () => {
+test('Hoy, historial y notificaciones comparten las mismas ocurrencias y omiten las confirmadas', async () => {
   for (const value of [schedule('daily', { time: '09:00' }), schedule('every8h', { anchorTime: '20:00' }), schedule('wake-sleep', { wakeTime: '07:00', sleepTime: '22:00' }), schedule('after-meals', { meals: [{ meal: 'lunch', time: '13:00', delayMinutes: 30 }] })]) {
     const state = { medication: [{ id: 'med', schedules: [value] }], medicationLog: {} };
     const ui = medicationDoseList(state, today);
@@ -190,7 +190,7 @@ test('Hoy, historial y notificaciones comparten las mismas ocurrencias y omiten 
   }
 });
 
-test('el widget solo abre destinos conocidos de los módulos; no acepta rutas arbitrarias', () => {
+test('el widget solo abre destinos conocidos de los módulos; no acepta rutas arbitrarias', async () => {
   for (const route of ['today', 'money', 'habits', 'capture', 'medication', 'gym', 'nutrition', 'reminders']) assert.equal(deepLinkDestination(`moven://app/${route}`), route);
   for (const url of ['moven://app/delete-record', 'https://app/medication', 'moven://other/gym']) assert.equal(deepLinkDestination(url), null);
   assert.equal(medicationFrequencyLabel({ frequency: 'every8h' }, 'en'), 'Every 8 hours');

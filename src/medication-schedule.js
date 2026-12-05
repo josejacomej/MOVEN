@@ -1,5 +1,6 @@
 // A schedule describes the user's own instructions; MOVEN never chooses a dose.
-export const MEDICATION_FREQUENCIES = ['custom', 'daily', 'every8h', 'wake-sleep', 'after-meals'];
+export const MEDICATION_INTERVAL_HOURS = [4, 6, 8, 10, 12];
+export const MEDICATION_FREQUENCIES = ['custom', 'daily', ...MEDICATION_INTERVAL_HOURS.map(hours => `every${hours}h`), 'wake-sleep', 'after-meals'];
 export const MEDICATION_MEALS = ['breakfast', 'lunch', 'dinner'];
 const isTime = time => typeof time === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time);
 const minutes = time => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
@@ -7,6 +8,12 @@ const clock = value => `${String(Math.floor(value / 60)).padStart(2, '0')}:${Str
 const uniqueTimes = times => Array.isArray(times) && times.length > 0 && times.length <= 1440 && times.every(isTime) && new Set(times).size === times.length;
 const plain = value => !!value && typeof value === 'object' && !Array.isArray(value);
 const isInstant = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
+
+export function medicationIntervalHours(scheduleOrFrequency) {
+  const frequency = typeof scheduleOrFrequency === 'string' ? scheduleOrFrequency : scheduleOrFrequency?.frequency;
+  const match = typeof frequency === 'string' ? /^every(4|6|8|10|12)h$/.exec(frequency) : null;
+  return match ? Number(match[1]) : 0;
+}
 
 export function createMedicationTiming(frequency = 'custom', timing = {}, times = []) {
   if (!MEDICATION_FREQUENCIES.includes(frequency) || !plain(timing)) return null;
@@ -20,9 +27,12 @@ export function createMedicationTiming(frequency = 'custom', timing = {}, times 
     if (!isTime(timing.time)) return null;
     resolved = [timing.time];
     config = { time: timing.time };
-  } else if (frequency === 'every8h') {
+  } else if (medicationIntervalHours(frequency)) {
     if (!isTime(timing.anchorTime) || (timing.anchorAt !== undefined && !isInstant(timing.anchorAt))) return null;
-    resolved = Array.from({ length: 3 }, (_, index) => clock((minutes(timing.anchorTime) + index * 480) % 1440));
+    const hours = medicationIntervalHours(frequency);
+    // This is a portable clock preview for older readers. Actual occurrences
+    // continue from the anchor; a 10-hour cadence does not reset every day.
+    resolved = Array.from({ length: Math.ceil(24 / hours) }, (_, index) => clock((minutes(timing.anchorTime) + index * hours * 60) % 1440));
     config = { anchorTime: timing.anchorTime, ...(timing.anchorAt !== undefined ? { anchorAt: timing.anchorAt } : {}) };
   } else if (frequency === 'wake-sleep') {
     if (!isTime(timing.wakeTime) || !isTime(timing.sleepTime)) return null;
@@ -57,12 +67,12 @@ export function validateMedicationTiming(schedule) {
 }
 
 export function anchorMedicationTiming(start, result, previous) {
-  if (!result || result.frequency !== 'every8h') return result;
+  if (!result || !medicationIntervalHours(result)) return result;
   // An unchanged future schedule keeps its original UTC anchor even after travel.
-  const preserved = previous?.frequency === 'every8h' && previous.start === start && previous.timing?.anchorTime === result.timing.anchorTime && isInstant(previous.timing?.anchorAt) ? previous.timing.anchorAt : null;
+  const preserved = previous?.frequency === result.frequency && previous.start === start && previous.timing?.anchorTime === result.timing.anchorTime && isInstant(previous.timing?.anchorAt) ? previous.timing.anchorAt : null;
   const local = new Date(`${start}T${result.timing.anchorTime}:00`);
   if (!preserved && (!Number.isFinite(local.valueOf()) || `${String(local.getHours()).padStart(2, '0')}:${String(local.getMinutes()).padStart(2, '0')}` !== result.timing.anchorTime)) return null;
-  return createMedicationTiming('every8h', { ...result.timing, anchorAt: preserved ?? local.toISOString() });
+  return createMedicationTiming(result.frequency, { ...result.timing, anchorAt: preserved ?? local.toISOString() });
 }
 
 export function normalizeMedicationSchedule(schedule) {
@@ -75,7 +85,9 @@ export function normalizeMedicationSchedule(schedule) {
 
 export function medicationFrequencyLabel(schedule, language = 'es') {
   const en = language.startsWith('en');
-  return ({ custom: en ? 'Custom times' : 'Horas personalizadas', daily: en ? 'Once a day' : 'Una vez al día', every8h: en ? 'Every 8 hours' : 'Cada 8 horas', 'wake-sleep': en ? 'On waking and at bedtime' : 'Al despertar y al dormir', 'after-meals': en ? 'After meals' : 'Después de las comidas' })[schedule.frequency ?? 'custom'] ?? '';
+  const hours = medicationIntervalHours(schedule);
+  if (hours) return en ? `Every ${hours} hours` : `Cada ${hours} horas`;
+  return ({ custom: en ? 'Custom times' : 'Horas personalizadas', daily: en ? 'Once a day' : 'Una vez al día', 'wake-sleep': en ? 'On waking and at bedtime' : 'Al despertar y al dormir', 'after-meals': en ? 'After meals' : 'Después de las comidas' })[schedule.frequency ?? 'custom'] ?? '';
 }
 
 function localDay(day) {
@@ -87,7 +99,8 @@ function localDay(day) {
 export function medicationOccurrencesForDay(schedule, day, language = 'es') {
   if (!schedule || day < schedule.start || (schedule.end && day > schedule.end) || !localDay(day)) return [];
   const en = language.startsWith('en');
-  if (schedule.frequency === 'every8h') {
+  const hours = medicationIntervalHours(schedule);
+  if (hours) {
     if (!isTime(schedule.timing?.anchorTime)) return [];
     const anchored = schedule.timing.anchorAt !== undefined;
     if (anchored && !isInstant(schedule.timing.anchorAt)) return [];
@@ -95,7 +108,7 @@ export function medicationOccurrencesForDay(schedule, day, language = 'es') {
     const beginning = localDay(day);
     const end = new Date(beginning.getFullYear(), beginning.getMonth(), beginning.getDate() + 1);
     if (!Number.isFinite(anchor.valueOf()) || (!anchored && `${String(anchor.getHours()).padStart(2, '0')}:${String(anchor.getMinutes()).padStart(2, '0')}` !== schedule.timing.anchorTime)) return [];
-    const interval = 8 * 60 * 60 * 1000;
+    const interval = hours * 60 * 60 * 1000;
     const first = Math.max(0, Math.ceil((beginning - anchor) / interval));
     const entries = [];
     for (let instant = anchor.valueOf() + first * interval; instant < end; instant += interval) {

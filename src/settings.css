@@ -26,6 +26,13 @@
 .settings-delivery-help { border-top: 1px solid var(--line); padding-top: 12px; }
 .settings-delivery-help summary { cursor: pointer; min-height: 42px; display: flex; align-items: center; font-size: 14px; font-weight: 650; color: var(--text); }
 .settings-delivery-help p + p { margin-top: 12px; }
+.settings-faq { min-width:0; }
+.settings-faq-list { display:grid; }
+.settings-faq-item { border-top:1px solid var(--line); min-width:0; }
+.settings-faq-item summary { min-height:48px; padding:13px 2px; cursor:pointer; color:var(--text); font-size:14px; font-weight:650; line-height:1.5; overflow-wrap:anywhere; }
+.settings-faq-item summary:focus-visible { outline:2px solid var(--primary); outline-offset:2px; border-radius:6px; }
+.settings-faq-item[open] summary { color:var(--primary-dark); }
+.settings-faq-answer { display:grid; gap:10px; padding:0 2px 16px; color:var(--muted); font-size:13px; line-height:1.65; overflow-wrap:anywhere; }
 .settings-reset-card { border-color: var(--danger); }
 .settings-reset-card > p { font-size: 14px; line-height: 1.6; }
 .settings-reset-card form { display: grid; gap: 12px; }

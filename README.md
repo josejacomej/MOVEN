@@ -1,11 +1,19 @@
-# MOVEN 0.4.0
+# MOVEN 0.4.1
 
 App personal para organizar dinero, gym, nutrición, hábitos, medicación, notas, recordatorios y calendario. Código editable en VS Code con Vite y Capacitor. Esta entrega se aplica manualmente; no modifica por sí sola tu proyecto de OneDrive.
 
 ## Cambios de esta versión
 
+- Intervalos de medicación de 4, 6, 8, 10 y 12 horas. Cada 10 horas mantiene una secuencia continua entre días; la vista previa muestra las próximas ocurrencias con fecha.
+- Edición de medicación desde hoy, con cambios inmediatos en pendientes, avisos, recomendaciones y widget. El editor permite elegir una fecha futura y conserva las versiones futuras ya programadas.
+- Las tomas confirmadas y omitidas conservan una instantánea de sus datos originales; editar no las convierte en tomas pendientes ni pierde el historial. Los pendientes explícitos retirados se eliminan para mantener respaldos válidos.
+- Preguntas frecuentes plegadas en Configuración, incluyendo la ayuda sobre avisos con la app cerrada. Se conservan controles, estado, prueba y diagnóstico.
+- Renombrar una categoría o subcategoría actualiza las etiquetas de movimientos y presupuestos, sin cambiar importes ni copias históricas.
+
+## Funciones incorporadas en 0.4.0
+
 - Tarjetas de crédito con deuda o saldo a favor, límite, día de corte y día de pago. Dinero disponible, patrimonio bruto, deuda y dinero neto separados en Dinero, Hoy y widget. Un pago se registra como transferencia y no duplica gastos.
-- Medicación diaria, cada 8 horas, en horas personalizadas, al despertar y dormir o después de las comidas. Cada opción utiliza las horas que introduce el usuario.
+- Medicación diaria, por intervalos, en horas personalizadas, al despertar y dormir o después de las comidas. Cada opción utiliza las horas que introduce el usuario.
 - Tutorial de diez pasos que se puede omitir y volver a abrir desde Configuración → Conoce MOVEN.
 - Paletas Petróleo, Océano, Violeta y Atardecer, combinables con modo claro, oscuro o el del teléfono.
 - Widget grande renovado, con avance de hábitos, mensajes de progreso, deuda separada y accesos a medicación, recordatorios, gym y comidas. El botón de actualizar renueva la vista; las acciones abren su módulo para confirmar el registro en la app.
@@ -52,7 +60,7 @@ Para pedir mayor precisión, activa Usar horarios precisos y pulsa Guardar y rev
 
 Usa Probar aviso en 2 minutos y deja MOVEN en segundo plano con la pantalla bloqueada. Prueba por separado un recordatorio próximo, una medicación y el aviso periódico. La prueba funciona con programación nativa, no con un temporizador JavaScript. También se conserva al navegar o guardar otros registros.
 
-El caso reportado en Honor 600e es distinto: los avisos llegan en segundo plano y dejan de llegar al quitar la app de recientes. Puede intervenir la gestión de inicio o batería del fabricante. En Configuración → Si no llegan con la app cerrada hay instrucciones y un acceso a la información de MOVEN. En Honor busca Inicio de aplicaciones o Batería y revisa la actividad en segundo plano de MOVEN; los nombres varían según la versión de MagicOS. El código no puede garantizar que un fabricante permita esa actividad. Forzar detención cancela el funcionamiento hasta volver a abrir la app.
+El usuario confirmó que los avisos funcionan tras la actualización anterior. Si aparecen problemas, la ayuda está en Configuración → Preguntas frecuentes → ¿Qué hago si no llegan con la app cerrada? Se conserva el acceso a los ajustes y el diagnóstico. En Honor busca Inicio de aplicaciones o Batería y revisa la actividad en segundo plano de MOVEN; los nombres varían según la versión de MagicOS. El código no puede garantizar que un fabricante permita esa actividad. Forzar detención cancela el funcionamiento hasta volver a abrir la app.
 
 Los avisos se renuevan al usar MOVEN. En Android se priorizan hasta 450; en iPhone esta implementación prepara hasta 63 y reserva una plaza para la prueba. La frecuencia elegida puede llenar ese cupo antes del horizonte de 90 días: el diagnóstico muestra hasta qué fecha se programó realmente.
 
@@ -85,15 +93,17 @@ El almacenamiento personal sigue usando moven-personal-v1; la demostración usa 
 
 En Dinero → Cuentas crea una cuenta de tipo Tarjeta de crédito. Introduce la deuda como un monto positivo con la opción Deuda pendiente; si el banco te debe dinero, elige Saldo a favor. Las compras se registran como gastos en esa tarjeta y aumentan su deuda. Registrar pago de tarjeta abre una transferencia desde la cuenta con la que pagas: baja el dinero de esa cuenta y reduce la deuda sin crear otro gasto. El límite de crédito es informativo y no se suma a tu dinero. Los días de corte y pago se ajustan al último día disponible en meses más cortos; no se calculan intereses, cuotas ni pagos mínimos.
 
-En Medicación elige una frecuencia y configura sus horas según las indicaciones que ya tienes. Cada 8 horas utiliza una primera toma con fecha y hora y continúa durante la noche. Las pautas nuevas guardan ese inicio en UTC para conservar el intervalo al cambiar de zona horaria. Los horarios de despertar, dormir y comidas se introducen a mano: la app no detecta cuándo ocurre cada actividad. Después de las comidas permite elegir cuáles y sumar de 0 a 180 minutos sin cruzar la medianoche. La app no calcula ni recomienda dosis.
+En Medicación elige una frecuencia y configura sus horas según las indicaciones que ya tienes. Los intervalos de 4, 6, 8, 10 y 12 horas utilizan una primera toma con fecha y hora y continúan durante la noche. Las pautas nuevas guardan ese inicio en UTC para conservar el intervalo al cambiar de zona horaria. Cambiar solo nombre, indicaciones o presentación conserva el intervalo en curso. Los horarios de despertar, dormir y comidas se introducen a mano: la app no detecta cuándo ocurre cada actividad. Después de las comidas permite elegir cuáles y sumar de 0 a 180 minutos sin cruzar la medianoche. La app no calcula ni recomienda dosis.
+
+Al editar, Aplicar cambios desde propone hoy para una pauta activa. Cambian los pendientes de esa fecha; las tomas ya registradas mantienen sus datos originales en el historial. Si una toma registrada ya no está en la pauta actual, Deshacer registro retira esa confirmación histórica. Si eliges una fecha futura, hasta entonces sigue la pauta actual. Los cambios programados se pueden abrir desde Medicación. Guardar espera a que se conserven los datos y se sincronicen los avisos; un fallo de persistencia mantiene la versión anterior.
 
 El widget grande ocupa inicialmente 4 × 5 celdas y adapta su contenido al reducirlo. Sigue las preferencias de color e idioma de MOVEN. Para ver su nuevo tamaño si conservas uno antiguo, quita solo ese widget y vuelve a añadirlo desde Configuración. El widget de + de 1 × 1 sigue disponible.
 
 ## Validación de esta entrega
 
-203 pruebas automatizadas aprobadas; compilación web y sincronización Android correctas. La suite comprueba cálculos de crédito, pagos sin gastos duplicados, frecuencias de medicación, cambios de zona horaria, migraciones, importación y opciones de configuración. Incluye un Markdown ficticio congelado, generado por el exportador original de 0.3, para comprobar todos los módulos y la importación repetida. Se probaron en el navegador a 360 px el tour, el menú oscuro, la paleta Violeta, la creación de tarjetas, la medicación tras comidas y la importación completa de ese Markdown. La tarjeta importada conservó su deuda al completar límite, corte y pago. Sin errores de consola en ese recorrido. iOS tiene seis verificaciones estáticas de plist, proyecto Xcode, privacidad, rutas e icono.
+225 pruebas automatizadas aprobadas; compilación web y sincronización Android correctas. La suite comprueba cálculos de crédito, pagos sin gastos duplicados, frecuencias de medicación, cambios de zona horaria, migraciones, importación y opciones de configuración. Incluye un Markdown ficticio congelado, generado por el exportador original de 0.3, para comprobar todos los módulos y la importación repetida. En esta actualización se probaron a 360 px la edición inmediata de hora, nombre y presentación, la toma anterior conservada y las preguntas frecuentes en modo oscuro. Sin errores de consola en ese recorrido. Se ejecutaron además 47 comprobaciones de métodos Java reales del widget con JDK 21, sin el SDK Android; esto verifica cálculos y no equivale a compilar el APK. iOS tiene seis verificaciones estáticas de plist, proyecto Xcode, privacidad, rutas e icono.
 
-No se ha confirmado la entrega de avisos en un teléfono Honor, ni se ha compilado el IPA. En este entorno la lectura del SDK de tu cuenta sigue siendo denegada por Windows, por lo que el APK nuevo debe compilarse desde tu terminal y probarse en el teléfono.
+Los nuevos intervalos y sus avisos necesitan la comprobación en el teléfono. No se ha compilado el IPA. En este entorno la lectura del SDK de tu cuenta sigue siendo denegada por Windows, por lo que el APK nuevo debe compilarse desde tu terminal y probarse en el teléfono.
 
 ## Archivos principales
 
@@ -106,6 +116,7 @@ No se ha confirmado la entrega de avisos en un teléfono Honor, ni se ha compila
 - src/tour.js y palettes.css: tutorial y paletas de colores.
 - src/finance-ledger.js: cuentas, crédito y separación de patrimonio y deuda.
 - src/medication-schedule.js: horarios compartidos entre vistas y notificaciones.
+- src/medication-history.js: ediciones efectivas, instantáneas de tomas registradas y persistencia del historial.
 - tests/fixtures/moven-v0.3.0-complete.md: respaldo ficticio generado con el exportador original de 0.3.
 - src/day-modules.js y reminder-validation.js: hábitos y recordatorios.
 - src/gym-nutrition.js, money-notes.js y planning.js: funciones de los demás módulos.
