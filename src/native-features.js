@@ -28,9 +28,9 @@ export function registerNativeFeatures(app) {
   app.applyNativeAppearance = theme => {
     if (android) void SystemBars.setStyle({ style: theme === 'dark' ? 'DARK' : 'LIGHT' }).catch(() => {});
   };
-  const navigate = route => {
+  const navigate = (route, params = {}) => {
     if (route === 'capture') app.openCapture?.();
-    else if (route) app.go(route, {}, { tab: route === 'today' });
+    else if (route) app.go(route, params, { tab: route === 'today' });
   };
 
   app.requestNotificationPermission = app.nativeNotificationsEnable = async () => {
@@ -140,7 +140,13 @@ export function registerNativeFeatures(app) {
     NativeApp.addListener('appUrlOpen', ({ url }) => navigate(deepLinkDestination(url)));
     NativeApp.getLaunchUrl().then(result => navigate(deepLinkDestination(result?.url))).catch(() => {});
     LocalNotifications.addListener('localNotificationActionPerformed', ({ notification }) => {
-      if (ownsNotification(notification)) navigate(notification.extra?.route);
+      if (!ownsNotification(notification)) return;
+      const extra = notification.extra ?? {};
+      if (extra.kind === 'calendar' && app.state.calendarEvents?.some(event => event.id === extra.recordId)) {
+        navigate('record-detail', { collection: 'calendarEvents', id: extra.recordId });
+      } else if (extra.kind === 'reminders' && app.state.reminders?.some(record => record.id === extra.recordId)) {
+        navigate('record-detail', { collection: 'reminders', id: extra.recordId });
+      } else navigate(extra.route);
     });
     LocalNotifications.addListener('localNotificationReceived', notification => {
       if (isTestNotification(notification)) {

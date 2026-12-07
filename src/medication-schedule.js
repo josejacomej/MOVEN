@@ -127,5 +127,16 @@ export function medicationOccurrencesForDay(schedule, day, language = 'es') {
     const names = en ? { breakfast: 'After breakfast', lunch: 'After lunch', dinner: 'After dinner' } : { breakfast: 'Después del desayuno', lunch: 'Después del almuerzo', dinner: 'Después de la cena' };
     for (const meal of schedule.timing?.meals ?? []) if (isTime(meal.time)) labels.set(clock(minutes(meal.time) + meal.delayMinutes), names[meal.meal] ?? '');
   }
-  return [...new Set(schedule.times ?? [])].filter(isTime).toSorted().map(time => ({ time, context: labels.get(time) ?? '' }));
+  const occurrences = [...new Set(schedule.times ?? [])].filter(isTime).toSorted().map(time => {
+    const occurrence = { time, context: labels.get(time) ?? '' };
+    if (schedule.frequency !== 'wake-sleep') return occurrence;
+    const slot = time === schedule.timing.sleepTime ? 'sleep' : 'wake';
+    const date = localDay(day);
+    // The bedtime belongs to this personal day, even when the estimated clock
+    // time falls after midnight. The alert has a real date; its key stays on day.
+    if (slot === 'sleep' && schedule.timing.sleepTime <= schedule.timing.wakeTime) date.setDate(date.getDate() + 1);
+    date.setHours(Number(time.slice(0, 2)), Number(time.slice(3)), 0, 0);
+    return { ...occurrence, slot, flexible: true, at: date };
+  });
+  return schedule.frequency==='wake-sleep' ? occurrences.sort((a,b)=>a.at-b.at) : occurrences;
 }

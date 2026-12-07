@@ -1,0 +1,22 @@
+TAG: v0.5.0
+TÍTULO: MOVEN 0.5.0 · Tu jornada, a tu ritmo
+
+Esta versión mejora el registro diario y la navegación de MOVEN.
+
+- Abre cada registro para consultar su detalle y encontrar Editar y Eliminar.
+- Medicación al despertar y antes de dormir con avisos estimados. La jornada y
+  la fecha real se guardan por separado, incluso después de medianoche.
+- Pendientes anteriores visibles y un historial que permite añadir tomas
+  olvidadas, corregirlas e indicar que la hora es aproximada.
+- Avisos del calendario con varias anticipaciones por evento y una hora para
+  los eventos de todo el día. Interruptor propio en Configuración.
+- Paletas completas para Petróleo, Océano, Violeta y Atardecer en claro y oscuro,
+  incluidos gráficos, estados y ambos widgets. El logo conserva sus colores.
+- Respaldos JSON y Markdown compatibles con v3 y v4, conservando los datos de v5.
+
+Los intervalos de medicación siguen calculándose por horas. Los pendientes
+antiguos no crean tomas ni avisos compensatorios. Recordatorios y rutinas
+mantienen su conexión con el calendario.
+
+Instala la actualización sobre MOVEN con la misma firma para conservar los datos.
+Adjunto: MOVEN-debug.apk, APK de desarrollo para pruebas personales.

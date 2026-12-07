@@ -72,6 +72,6 @@ test('cancelar o fallar al guardar no muta registros; éxito persiste antes de n
   app.confirmDeletion=async()=>false;assert.equal(await app.deleteRecord(input),false);assert.deepEqual(app.state,before);
   app.confirmDeletion=({onConfirm})=>onConfirm();assert.equal(await app.deleteRecord(input),false);assert.deepEqual(app.state,before);assert.equal(calls.length,0);
   app.commitState=async next=>{app.state=next;return true;};
-  assert.equal(await app.deleteRecord(input),true);assert.equal(app.state.medication.length,0);assert.equal(calls[0][0],'manage-records');
+  assert.equal(await app.deleteRecord(input),true);assert.equal(app.state.medication.length,0);assert.equal(calls[0][0],'medication');
   assert.match(routes.get('manage-records')({module:'money'}),/Cuentas/);
 });

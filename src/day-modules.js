@@ -49,7 +49,7 @@ export function registerDayModules(app) {
       <button type="button" class="icon-btn day-check" data-action="complete-reminder" data-id="${esc(reminder.id)}" aria-label="${t('Completar', 'Complete')} ${title}">${icon('check', 20)}</button>`;
 
     return `<div class="list-row day-reminder-row">
-      <button type="button" class="day-reminder-link" ${nav('reminder-edit', { id: reminder.id })} aria-label="${t('Editar', 'Edit')} ${title}">
+      <button type="button" class="day-reminder-link" ${nav('reminder-edit', { id: reminder.id })} aria-label="${t('Ver', 'View')} ${title}">
         <span class="leading day-leading day-${group.status}">${icon(group.icon, 20)}</span>
         <span class="row-copy"><span class="row-title">${title}</span><span class="row-meta">${scheduled}</span></span>
       </button>
@@ -231,7 +231,6 @@ export function registerDayModules(app) {
       <div class="day-habit-header">
         <span class="leading day-leading day-upcoming">${icon('repeat', 20)}</span>
         <div class="row-copy"><h2 class="row-title">${title}</h2><p class="row-meta">${stats.perHabit[0].completedDays} ${t('de 7 días', 'of 7 days')} · ${status.completed ? t('Objetivo alcanzado', 'Goal reached') : t('Cada avance cuenta', 'Every step counts')}</p></div>
-        <button type="button" class="icon-btn habit-edit" ${nav('habit-edit', { id: habit.id })} aria-label="${esc(t(`Editar ${habit.title}`, `Edit ${habit.title}`))}">${icon('edit', 18)}</button>
         <button type="button" class="icon-btn day-check ${status.completed ? 'day-checked' : ''}" data-action="toggle-habit" data-id="${esc(habit.id)}" aria-pressed="${status.completed}" aria-label="${esc(status.completed ? t(`Desmarcar ${habit.title} hoy`, `Unmark ${habit.title} today`) : t(`Completar ${habit.title} hoy`, `Complete ${habit.title} today`))}">${status.completed ? icon('check', 20) : '<span class="day-unchecked" aria-hidden="true"></span>'}</button>
       </div>
       <div class="habit-progress-copy"><strong>${esc(number(status.value))} <span>/ ${esc(number(status.target))} ${esc(status.unit)}</span></strong><strong class="habit-progress-percent">${percent}%</strong></div>
@@ -241,6 +240,7 @@ export function registerDayModules(app) {
         <button class="btn btn-primary" type="button" data-action="habit-increment" data-id="${esc(habit.id)}" data-amount="${status.step}" aria-label="${esc(t(`Sumar ${number(status.step)} ${status.unit}`, `Add ${number(status.step)} ${status.unit}`))}">+${esc(number(status.step))} ${esc(status.unit)}</button>
         <form data-form="habit-progress" class="habit-exact-form"><input type="hidden" name="id" value="${esc(habit.id)}"><label class="sr-only" for="habit-value-${esc(habit.id)}">${t('Cantidad total de hoy', 'Today’s total amount')}</label><input id="habit-value-${esc(habit.id)}" name="value" type="number" min="0" step="any" inputmode="decimal" required value="${status.value}"><button type="submit" class="btn btn-secondary">${t('Registrar', 'Log')}</button></form>
       </div>
+      <button type="button" class="btn btn-text record-habit-open" ${nav('habit-edit',{id:habit.id})}>${t('Ver hábito','View habit')}</button>
       <ul class="day-history" aria-label="${t('Historial de siete días', 'Seven-day history')}">${marks}</ul>
       <div class="habit-week-summary"><span>${Math.round(stats.weeklyCompletionRate)}% ${t('esta semana', 'this week')}</span><span>${icon('flame', 14)} ${stats.streak} ${t(stats.streak === 1 ? 'día seguido' : 'días seguidos', stats.streak === 1 ? 'day streak' : 'day streak')}</span></div>
     </article>`;

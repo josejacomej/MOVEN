@@ -1,5 +1,6 @@
 import { normalizeMedicationType, medicationPresentation } from './medication-types.js';
 import { medicationOccurrencesForDay } from './medication-schedule.js';
+import { calendarEventAlerts, eventAlertSignature } from './calendar-alerts.js';
 
 // Local wall-clock dates deliberately avoid UTC day boundaries.
 export const NOTIFICATION_OWNER = 'moven-v1';
@@ -83,7 +84,19 @@ export function buildNotificationPlan(state, settings, now = new Date(), options
         en ? 'Open MOVEN to review your reminder.' : 'Abre MOVEN para revisar tu recordatorio.', 'reminders', { recordId: record.id });
     }
   }
-  for (let offset = 0; offset < horizonDays; offset++) {
+  if (preferences.calendar !== false) for (const record of state.calendarEvents ?? []) {
+    if (inactive(record)) continue;
+    for (const alert of calendarEventAlerts(record)) {
+      if (alert.date >= until) continue;
+      const prefix = alert.date === record.date ? (en ? 'Today' : 'Hoy') : alert.offsetMinutes === 1440 ? (en ? 'Tomorrow' : 'Mañana') : (en ? 'Upcoming event' : 'Próximo evento');
+      add('calendar', `${record.id}|${alert.offsetMinutes}`, alert.date, alert.time,
+        `${prefix}: ${record.title || (en ? 'Event' : 'Evento')}`,
+        `${record.date}${record.time ? ` · ${record.time}` : en ? ' · All day' : ' · Todo el día'}`,
+        'calendar', {recordId:record.id,eventDate:record.date,offsetMinutes:alert.offsetMinutes,eventSignature:eventAlertSignature(record)}, 'ic_stat_moven', alert.at);
+    }
+  }
+  // Yesterday's logical bedtime may be estimated after midnight today.
+  for (let offset = horizonDays > 0 ? -1 : 0; offset < horizonDays; offset++) {
     const day = dayISO(new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, 12));
     if (preferences.medication !== false) for (const record of state.medication ?? []) {
       const schedule = activeMedicationSchedule(record, day);
@@ -100,7 +113,7 @@ export function buildNotificationPlan(state, settings, now = new Date(), options
           'medication', { recordId: record.id, medicationType }, `ic_medication_${medicationType}`, at);
       }
     }
-    if (preferences.capture) for (const time of captureNotificationTimes(preferences)) add('capture', `capture|${day}|${time}`, day, time, en ? 'Record your day' : 'Registra tu día',
+    if (offset >= 0 && preferences.capture) for (const time of captureNotificationTimes(preferences)) add('capture', `capture|${day}|${time}`, day, time, en ? 'Record your day' : 'Registra tu día',
       en ? 'Take a moment to save a transaction, habit or note.' : 'Tómate un momento para guardar un movimiento, hábito o nota.', 'capture');
   }
   candidates.sort((a, b) => a.schedule.at - b.schedule.at || a.extra.key.localeCompare(b.extra.key));
@@ -122,6 +135,10 @@ export function shouldDismissDelivered(notification, state, settings) {
   const preferences = settings?.notifications ?? {};
   if (!preferences.enabled || preferences[kind] === false) return true;
   if (kind === 'reminders') return inactive((state.reminders ?? []).find(record => record.id === recordId));
+  if (kind === 'calendar') {
+    const record=(state.calendarEvents??[]).find(record=>record.id===recordId);
+    return inactive(record) || !calendarEventAlerts(record).some(alert=>alert.offsetMinutes===notification.extra.offsetMinutes) || eventAlertSignature(record)!==notification.extra.eventSignature;
+  }
   if (kind === 'medication') {
     const record=(state.medication ?? []).find(record => record.id === recordId);
     if(inactive(record)||!!(state.medicationLog?.[key]&&state.medicationLog[key]!=='pending'))return true;
@@ -139,6 +156,6 @@ export function deepLinkDestination(value) {
     const url = new URL(value);
     if (url.protocol !== 'moven:' || url.hostname !== 'app') return null;
     const route = url.pathname.replace(/^\/+|\/+$/g, '');
-    return ['today', 'money', 'habits', 'capture', 'medication', 'gym', 'nutrition', 'reminders'].includes(route) ? route : null;
+    return ['today', 'money', 'habits', 'capture', 'medication', 'gym', 'nutrition', 'reminders', 'calendar'].includes(route) ? route : null;
   } catch { return null; }
 }

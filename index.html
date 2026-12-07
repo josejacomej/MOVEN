@@ -7,9 +7,9 @@
   <meta name="description" content="Tu agenda y tus registros personales en un solo lugar.">
   <title>MOVEN</title>
   <style>
-    #moven-splash { position:fixed; inset:0; z-index:100; display:grid; place-content:center; justify-items:center; gap:13px; background:#074c48; color:#effff7; font-family:system-ui,sans-serif; transition:opacity .16s ease; }
+    #moven-splash { position:fixed; inset:0; z-index:100; display:grid; place-content:center; justify-items:center; gap:13px; background:var(--surface,#f4f7fb); color:var(--text,#17283e); font-family:system-ui,sans-serif; transition:opacity .16s ease; }
     #moven-splash strong { font-size:34px; font-weight:850; letter-spacing:.09em; }
-    #moven-splash small { color:#bcebd7; font-size:13px; letter-spacing:.08em; }
+    #moven-splash small { color:var(--muted,#4d6078); font-size:13px; letter-spacing:.08em; }
     #moven-splash.is-ready { opacity:0; pointer-events:none; }
     @media(prefers-reduced-motion:reduce) { #moven-splash { transition:none; } }
   </style>

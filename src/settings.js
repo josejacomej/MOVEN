@@ -101,6 +101,7 @@ export function registerSettings(app) {
           ${check('notificationsEnabled', t('Activar notificaciones', 'Enable notifications'), s.notifications.enabled)}
           ${check('notifyReminders', t('Mis recordatorios', 'My reminders'), s.notifications.reminders)}
           ${check('notifyMedication', t('Horarios de medicación', 'Medication schedules'), s.notifications.medication)}
+          ${check('notifyCalendar', t('Avisos del calendario', 'Calendar alerts'), s.notifications.calendar, t('Cada evento permite elegir sus anticipaciones y la hora de los avisos de todo el día.', 'Each event lets you choose advance alerts and an alert time for all-day events.'))}
           ${check('notifyCapture', t('Recordarme registrar mi día', 'Remind me to log my day'), s.notifications.capture)}
           ${select('captureMode', t('Frecuencia para registrar mi día', 'Daily logging frequency'), [['daily', t('Una vez al día', 'Once a day')], ['interval', t('Cada cierto número de horas', 'Every few hours')]], s.notifications.captureMode)}
           <div class="settings-capture-section" data-capture-section="daily" ${s.notifications.captureMode === 'daily' ? '' : 'hidden'}>${timeField('captureTime', t('Hora del recordatorio diario', 'Daily reminder time'), s.notifications.captureTime, s.notifications.captureMode !== 'daily')}</div>
@@ -153,7 +154,7 @@ export function registerSettings(app) {
         theme: data.get('theme'), palette: data.get('palette') ?? app.settings.palette, language: data.get('language'), currency: data.get('currency'),
         monthStartsOn: Number(data.get('monthStartsOn')), weekStartsOn: Number(data.get('weekStartsOn')),
         calendarView: data.get('calendarView'), calendarSort: data.get('calendarSort'),
-        notifications: { enabled: data.has('notificationsEnabled'), reminders: data.has('notifyReminders'), medication: data.has('notifyMedication'), capture: data.has('notifyCapture'), captureTime: data.get('captureTime') ?? app.settings.notifications.captureTime, captureMode, captureEveryHours: Number(data.get('captureEveryHours') ?? app.settings.notifications.captureEveryHours), captureStart, captureEnd, exactEnabled: platform() === 'android' ? data.has('exactEnabled') : app.settings.notifications.exactEnabled },
+        notifications: { enabled: data.has('notificationsEnabled'), reminders: data.has('notifyReminders'), medication: data.has('notifyMedication'), calendar: data.has('notifyCalendar'), capture: data.has('notifyCapture'), captureTime: data.get('captureTime') ?? app.settings.notifications.captureTime, captureMode, captureEveryHours: Number(data.get('captureEveryHours') ?? app.settings.notifications.captureEveryHours), captureStart, captureEnd, exactEnabled: platform() === 'android' ? data.has('exactEnabled') : app.settings.notifications.exactEnabled },
         widget: platform() === 'ios' ? { ...app.settings.widget } : { showBalance: data.has('widgetBalance'), showHabits: data.has('widgetHabits'), showReminder: data.has('widgetReminder'), showMedication: data.has('widgetMedication'), showActivity: data.has('widgetActivity') },
       });
       const wantsNotifications = next.notifications.enabled && app.nativeNotificationStatus?.permission !== 'granted';

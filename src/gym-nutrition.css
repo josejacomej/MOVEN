@@ -12,18 +12,18 @@
 .lm-gn-chevron {
   flex: 0 0 auto;
   display: inline-flex;
-  color: #5c6e68;
+  color: var(--muted);
 }
 
 .leading.lm-gym-tint,
 .lm-gym-feature .lm-feature-icon {
-  background: #e4edf8;
-  color: #33577d;
+  background: var(--accent-blue-soft);
+  color: var(--accent-blue-ink);
 }
 
 .leading.lm-meal-tint {
-  background: #eaf0dc;
-  color: #4a622e;
+  background: var(--accent-lime-soft);
+  color: var(--accent-lime-ink);
 }
 
 .lm-module-feature {
@@ -31,8 +31,8 @@
   display: grid;
   gap: 6px;
   padding: 20px;
-  border: 1px solid #dbe4ee;
-  background: #f1f5fb;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
 }
 
 .lm-feature-icon {
@@ -55,7 +55,7 @@
 
 .lm-module-feature p {
   margin: 0 50px 0 0;
-  color: #465c70;
+  color: var(--muted);
   font-size: 13px;
   line-height: 1.4;
 }
@@ -91,7 +91,7 @@
 
 .lm-gn-muted {
   margin: 5px 0 0;
-  color: #526760;
+  color: var(--muted);
   font-size: 13px;
 }
 
@@ -136,10 +136,10 @@
 .lm-gn-remove.icon-btn {
   width: 44px;
   height: 44px;
-  color: #53675e;
-  border: 1px solid #dbe4df;
+  color: var(--muted);
+  border: 1px solid var(--line);
   border-radius: 12px;
-  background: #f5f8f6;
+  background: var(--surface-soft);
 }
 
 .lm-gn-remove[hidden] {
@@ -162,8 +162,8 @@
   height: 26px;
   margin-bottom: 11px;
   border-radius: 8px;
-  background: #eaf0f7;
-  color: #405c79;
+  background: var(--primary-soft);
+  color: var(--primary-dark);
   font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -179,12 +179,12 @@
 .lm-gym-history th,
 .lm-gym-history td {
   padding: 10px 6px;
-  border-bottom: 1px solid #e5ebe7;
+  border-bottom: 1px solid var(--line);
   text-align: left;
 }
 
 .lm-gym-history thead th {
-  color: #53675e;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -215,14 +215,14 @@
 }
 
 .lm-meal-day span {
-  color: #526760;
+  color: var(--muted);
   font-size: 13px;
 }
 
 .lm-meal-day .icon-btn {
   width: 48px;
   height: 48px;
-  background: #f3f6f4;
+  background: var(--surface-soft);
   border-radius: 12px;
 }
 
@@ -236,7 +236,7 @@
 }
 
 .lm-meal-card:hover {
-  border-color: #aabdb6;
+  border-color: var(--primary);
 }
 
 .lm-meal-card-top {
@@ -265,13 +265,13 @@
 }
 
 .lm-meal-done.badge {
-  background: #eaf0dd;
-  color: #435b2d;
+  background: var(--success-soft);
+  color: var(--success-ink);
 }
 
 .lm-meal-planned.badge {
-  background: #edf1ee;
-  color: #4c5f56;
+  background: var(--surface-soft);
+  color: var(--muted);
 }
 
 .lm-meal-foods {
@@ -285,12 +285,12 @@
 
 .lm-meal-foods > span > span,
 .lm-meal-macros {
-  color: #53675e;
+  color: var(--muted);
 }
 
 .lm-meal-macros {
   padding: 9px 3px 0;
-  border-top: 1px solid #e7ece8;
+  border-top: 1px solid var(--line);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -328,7 +328,7 @@
 }
 
 .lm-meal-nutrients > summary small {
-  color: #53675e;
+  color: var(--muted);
   font-size: 12px;
 }
 

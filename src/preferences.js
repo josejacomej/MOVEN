@@ -6,7 +6,7 @@ export function defaultSettings() {
   return {
     theme: 'system', palette: 'teal', tourCompleted: false, language: 'es', currency: 'USD', weekStartsOn: 1, monthStartsOn: 1,
     calendarView: 'month', calendarSort: 'time', homeOrder: [...HOME_SECTIONS], hiddenHomeSections: [],
-    notifications: { enabled: false, reminders: true, medication: true, capture: false, captureTime: '20:00', captureMode: 'daily', captureEveryHours: 2, captureStart: '08:00', captureEnd: '22:00', exactEnabled: false },
+    notifications: { enabled: false, reminders: true, medication: true, calendar: true, capture: false, captureTime: '20:00', captureMode: 'daily', captureEveryHours: 2, captureStart: '08:00', captureEnd: '22:00', exactEnabled: false },
     widget: { showBalance: true, showHabits: true, showReminder: true, showMedication: true, showActivity: true },
   };
 }
@@ -35,7 +35,7 @@ export function normalizeSettings(value) {
     hiddenHomeSections: Array.isArray(source.hiddenHomeSections) ? [...new Set(source.hiddenHomeSections.filter(id => HOME_SECTIONS.includes(id)))] : [],
     notifications: {
       enabled: bool(notifications, 'enabled', false), reminders: bool(notifications, 'reminders', true),
-      medication: bool(notifications, 'medication', true), capture: bool(notifications, 'capture', false),
+      medication: bool(notifications, 'medication', true), calendar: bool(notifications, 'calendar', true), capture: bool(notifications, 'capture', false),
       captureTime: validTime(notifications.captureTime) ? notifications.captureTime : base.notifications.captureTime,
       captureMode: ['daily', 'interval'].includes(notifications.captureMode) ? notifications.captureMode : 'daily',
       captureEveryHours: Number.isInteger(notifications.captureEveryHours) && notifications.captureEveryHours >= 1 && notifications.captureEveryHours <= 12 ? notifications.captureEveryHours : 2,

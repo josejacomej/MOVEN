@@ -43,7 +43,7 @@ test('todos los recursos de widgets e IDs nativos existen y los ocho iconos de m
       else assert.ok(existsSync(join(res, kind, `${name}.xml`)), `${path}: @${kind}/${name}`);
     }
   }
-  for (const provider of ['MovenTodayWidget.java', 'MovenQuickWidget.java']) {
+  for (const provider of ['MovenTodayWidget.java', 'MovenQuickWidget.java', 'MovenWidgetTheme.java']) {
     for (const [, kind, name] of read(join(java, provider)).matchAll(/R\.(layout|drawable|string|id)\.([\w]+)/g)) {
       if (kind === 'id') assert.match(resourceText, new RegExp(`@\\+id/${name}(?:"|\\s)`), `${provider}: ${name}`);
       else if (kind === 'string') assert.match(resourceText, new RegExp(`<string\\s+name="${name}"`), `${provider}: ${name}`);
@@ -52,7 +52,7 @@ test('todos los recursos de widgets e IDs nativos existen y los ocho iconos de m
   }
   const icons = medicationTypes.map(({ type }) => read(join(res, 'drawable', `ic_medication_${type}.xml`)));
   assert.equal(new Set(icons.map((icon) => icon.match(/android:pathData="([^"]+)"/)[1])).size, 8);
-  assert.match(read(join(res, 'layout/widget_moven_today.xml')), /<ProgressBar[^>]+widget_habit_progress/);
+  assert.match(read(join(res, 'layout/widget_moven_today.xml')), /<ImageView[^>]+widget_habit_progress/);
 });
 
 const now = new Date(2026, 11, 3, 12);

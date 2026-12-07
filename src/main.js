@@ -113,17 +113,20 @@ function applySettings() {
   document.documentElement.dataset.palette = app.settings.palette;
   document.documentElement.lang = app.settings.language;
   document.title = 'MOVEN';
+  const surface = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim();
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', surface);
   app.applyNativeAppearance?.(theme);
 }
 
 function nav(name, params = {}) {
-  return `data-route="${escape(name)}" data-params="${escape(JSON.stringify(params))}"`;
+  const destination = app.recordNavigation?.(name, params) ?? { name, params };
+  return `data-route="${escape(destination.name)}" data-params="${escape(JSON.stringify(destination.params))}"`;
 }
 function go(name, params = {}, options = {}) {
   if (!routes.has(name)) return;
   refreshClock(false);
   const here = stack.at(-1);
-  const next = { name, params, tab: tabs.has(name) ? name : name.startsWith('note-') ? 'notes' : 'modules' };
+  const next = { name, params, tab: tabs.has(name) ? name : name.startsWith('note-') || (name === 'record-detail' && params.collection === 'notes') ? 'notes' : 'modules' };
   if (options.tab || name === 'today' || name === 'modules') stack.splice(0, stack.length, next);
   else if (options.replace) {
     const previous = stack.at(-2);

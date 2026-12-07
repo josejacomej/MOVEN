@@ -9,10 +9,17 @@ import android.content.Intent;
 import android.net.Uri;
 import android.widget.RemoteViews;
 
-/** A 1 × 1 launcher shortcut. It opens capture without reading or changing records. */
+/** A 1 × 1 launcher shortcut. Reads appearance settings and opens capture without changing records. */
 public class MovenQuickWidget extends AppWidgetProvider {
     @Override public void onUpdate(Context context, AppWidgetManager manager, int[] ids) {
         for (int id : ids) update(context, manager, id);
+    }
+
+    @Override public void onReceive(Context context, Intent intent) {
+        super.onReceive(context, intent);
+        String action = intent.getAction();
+        if (Intent.ACTION_BOOT_COMPLETED.equals(action) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)
+                || Intent.ACTION_CONFIGURATION_CHANGED.equals(action)) refreshAll(context);
     }
 
     public static void refreshAll(Context context) {
@@ -27,6 +34,7 @@ public class MovenQuickWidget extends AppWidgetProvider {
         PendingIntent capture = PendingIntent.getActivity(context, 715, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         views.setOnClickPendingIntent(R.id.widget_quick_root, capture);
         views.setContentDescription(R.id.widget_quick_root, context.getString(R.string.moven_widget_quick_description));
+        MovenWidgetTheme.applyQuick(context, views);
         manager.updateAppWidget(id, views);
     }
 }

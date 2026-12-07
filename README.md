@@ -1,8 +1,16 @@
-# MOVEN 0.4.1
+# MOVEN 0.5.0
 
 App personal para organizar dinero, gym, nutrición, hábitos, medicación, notas, recordatorios y calendario. Código editable en VS Code con Vite y Capacitor. Esta entrega se aplica manualmente; no modifica por sí sola tu proyecto de OneDrive.
 
 ## Cambios de esta versión
+
+- Detalle individual antes de editar o eliminar, sin botón global en la esquina.
+- Medicación flexible con jornada y hora real separadas, hora aproximada e historial corregible. Los pendientes anteriores se conservan en Hoy, Medicación y el widget.
+- Avisos propios de eventos con varias anticipaciones y un interruptor de Calendario, conservando el planificador compartido.
+- Paletas completas en las ocho apariencias, incluidos estados, gráficos y widgets, con el logo original.
+- Respaldos v3/v4 compatibles y conservación de los datos nuevos. Instrucciones: ACTUALIZAR-v0.5.0.txt.
+
+## Funciones incorporadas en 0.4.1
 
 - Intervalos de medicación de 4, 6, 8, 10 y 12 horas. Cada 10 horas mantiene una secuencia continua entre días; la vista previa muestra las próximas ocurrencias con fecha.
 - Edición de medicación desde hoy, con cambios inmediatos en pendientes, avisos, recomendaciones y widget. El editor permite elegir una fecha futura y conserva las versiones futuras ya programadas.

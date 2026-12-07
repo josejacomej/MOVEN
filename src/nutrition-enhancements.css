@@ -1,5 +1,5 @@
 .lm-nutrition-tabs.segment {
-  background: #edf1f8;
+  background: var(--surface-soft);
 }
 
 .lm-nutrition-tabs.segment button {
@@ -27,8 +27,8 @@
   display: grid;
   gap: 16px;
   padding: 16px;
-  border-color: #f4d5bd;
-  background: linear-gradient(145deg, #fff8f1, #fff2e3);
+  border-color: var(--line);
+  background: linear-gradient(145deg, var(--card), var(--accent-orange-soft));
 }
 
 .lm-nutrition-summary-head {
@@ -45,13 +45,13 @@
 
 .lm-nutrition-summary-head p {
   margin: 4px 0 0;
-  color: #784d37;
+  color: var(--muted);
   font-size: 12px;
 }
 
 .leading.lm-meal-tint {
-  color: #a9400d;
-  background: #ffead2;
+  color: var(--accent-orange-ink);
+  background: var(--accent-orange-soft);
 }
 
 .lm-nutrition-summary dl {
@@ -65,11 +65,11 @@
   min-width: 0;
   padding: 8px 4px 8px 8px;
   border-radius: 10px;
-  background: #fffaf6;
+  background: var(--card);
 }
 
 .lm-nutrition-summary dt {
-  color: #79533f;
+  color: var(--muted);
   font-size: 10px;
   font-weight: 680;
   overflow-wrap: anywhere;
@@ -82,7 +82,7 @@
 }
 
 .lm-nutrition-summary dd span {
-  color: #79533f;
+  color: var(--muted);
   font-size: 10px;
 }
 
@@ -98,13 +98,13 @@
 
 .lm-nutrition-group-head .badge,
 .lm-meal-planned.badge {
-  color: #8e3811;
-  background: #fff0dd;
+  color: var(--accent-orange-ink);
+  background: var(--accent-orange-soft);
 }
 
 .lm-meal-done.badge {
-  color: #136440;
-  background: #e3f7ec;
+  color: var(--success-ink);
+  background: var(--success-soft);
 }
 
 .lm-nutrition-empty {

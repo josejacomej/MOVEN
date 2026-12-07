@@ -19,10 +19,10 @@
                             <label opaque="NO" userInteractionEnabled="NO" contentMode="left" text="MOVEN" textAlignment="center" translatesAutoresizingMaskIntoConstraints="NO" id="moven-brand">
                                 <rect key="frame" x="113" y="314" width="149" height="39"/>
                                 <fontDescription key="fontDescription" type="boldSystem" pointSize="32"/>
-                                <color key="textColor" red="0.937" green="1" blue="0.969" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                                <color key="textColor" red="0.0902" green="0.1569" blue="0.2431" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                             </label>
                         </subviews>
-                        <color key="backgroundColor" red="0.02745" green="0.29804" blue="0.28235" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+                        <color key="backgroundColor" red="0.9569" green="0.9686" blue="0.9843" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                         <constraints>
                             <constraint firstItem="moven-brand" firstAttribute="centerX" secondItem="snD-IY-ifK" secondAttribute="centerX" id="moven-center-x"/>
                             <constraint firstItem="moven-brand" firstAttribute="centerY" secondItem="snD-IY-ifK" secondAttribute="centerY" id="moven-center-y"/>

@@ -1,16 +1,16 @@
 .leading.lm-gym-tint,
 .lm-gym-feature .lm-feature-icon {
-  background: #fff1cf;
-  color: #905000;
+  background: var(--accent-amber-soft);
+  color: var(--accent-amber-ink);
 }
 
 .lm-gym-feature {
-  border-color: #f1dfad;
-  background: #fffbef;
+  border-color: var(--line);
+  background: var(--accent-amber-soft);
 }
 
 .lm-gym-feature p {
-  color: #745119;
+  color: var(--accent-amber-ink);
 }
 
 .lm-gym-routine + .lm-gym-routine {
@@ -37,7 +37,7 @@
   display: grid;
   gap: 7px;
   padding: 11px;
-  background: #f8f9fc;
+  background: var(--surface-soft);
   border: 1px solid var(--line);
   border-radius: 14px;
 }
@@ -59,7 +59,7 @@
   width: 44px;
   height: 44px;
   border: 1px solid var(--line);
-  background: white;
+  background: var(--card);
 }
 
 .lm-gym-move-up svg {

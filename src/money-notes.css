@@ -2,8 +2,8 @@
   padding: 20px;
   border: 0;
   overflow: hidden;
-  background: var(--primary-dark, #174d48);
-  color: #fff;
+  background: linear-gradient(135deg, var(--palette-balance-from), var(--palette-balance-to));
+  color: var(--on-hero);
 }
 
 .lm-money-balance-head {
@@ -14,7 +14,7 @@
 }
 
 .lm-money-label {
-  color: #d6ebe6;
+  color: var(--hero-muted);
   font-size: 0.875rem;
   font-weight: 600;
 }
@@ -37,7 +37,7 @@
   border: 1px solid #ffffff30;
   border-radius: 16px;
   background: #ffffff16;
-  color: #d8eee9;
+  color: var(--hero-muted);
 }
 
 .lm-money-views {
@@ -72,12 +72,12 @@
   gap: 12px;
   padding: 14px;
   margin-bottom: 10px;
-  color: var(--ink, #172322);
+  color: var(--text);
   text-align: start;
 }
 
 .lm-budget-card:hover {
-  border-color: #9bc8b8;
+  border-color: var(--primary);
 }
 
 .lm-budget-heading {
@@ -93,16 +93,16 @@
   overflow: hidden;
   border: 0;
   border-radius: 100px;
-  background: #e8f1ef;
-  --meter-color: #07866d;
+  background: var(--primary-soft);
+  --meter-color: var(--primary);
 }
 
 .lm-budget-meter.over-limit {
-  --meter-color: #c84952;
+  --meter-color: var(--danger);
 }
 
 .lm-budget-meter::-webkit-progress-bar {
-  background: #e8f1ef;
+  background: var(--primary-soft);
 }
 
 .lm-budget-meter::-webkit-progress-value {
@@ -120,7 +120,7 @@
   justify-content: space-between;
   gap: 6px 14px;
   flex-wrap: wrap;
-  color: var(--muted, #52645e);
+  color: var(--muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
@@ -150,7 +150,7 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  color: #d6ebe6;
+  color: var(--hero-muted);
   font-size: 0.8125rem;
 }
 
@@ -158,7 +158,7 @@
   margin-top: 4px;
   font-size: 1.0625rem;
   font-weight: 700;
-  color: #fff;
+  color: var(--on-hero);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -172,13 +172,13 @@
 }
 
 .lm-money-income {
-  background: #ddf1e7;
-  color: #196949;
+  background: var(--success-soft);
+  color: var(--success-ink);
 }
 
 .lm-money-expense {
-  background: #f9eae4;
-  color: #9b5036;
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .lm-movements .lm-movement-row {
@@ -194,7 +194,7 @@
 .lm-movement-amount {
   flex-shrink: 0;
   max-width: 42%;
-  color: var(--ink, #172322);
+  color: var(--text);
   font-weight: 700;
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
@@ -203,13 +203,13 @@
 }
 
 .lm-movement-amount.positive {
-  color: #1a684a;
+  color: var(--success-ink);
 }
 
 .lm-movement-chevron,
 .lm-note-chevron {
   flex: 0 0 auto;
-  color: var(--muted, #596865);
+  color: var(--muted);
 }
 
 .lm-type-field {
@@ -231,9 +231,9 @@
   grid-template-columns: 1fr 1fr;
   gap: 4px;
   padding: 4px;
-  border: 1px solid #dce6e2;
+  border: 1px solid var(--line);
   border-radius: 14px;
-  background: #eaf0ed;
+  background: var(--surface-soft);
 }
 
 .lm-money-type label {
@@ -244,20 +244,20 @@
   gap: 7px;
   min-height: 44px;
   border-radius: 10px;
-  color: #4b605a;
+  color: var(--muted);
   cursor: pointer;
   font-size: 0.875rem;
   font-weight: 650;
 }
 
 .lm-money-type label:has(input:checked) {
-  background: #fff;
-  color: #174d48;
-  box-shadow: 0 1px 3px #19383218;
+  background: var(--card);
+  color: var(--primary-dark);
+  box-shadow: 0 1px 3px #00000018;
 }
 
 .lm-money-type label:has(input:focus-visible) {
-  outline: 2px solid #246d61;
+  outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
 
@@ -273,7 +273,7 @@
 }
 
 .lm-form .field small {
-  color: var(--muted, #56635e);
+  color: var(--muted);
   font-weight: 450;
 }
 
@@ -288,22 +288,22 @@
 
 .lm-form .lm-delete-trigger {
   justify-self: center;
-  color: #963832;
+  color: var(--danger);
 }
 
 .lm-delete-dialog {
   width: min(calc(100% - 36px), 340px);
   max-width: none;
   padding: 22px;
-  border: 1px solid #e0e7e4;
+  border: 1px solid var(--line);
   border-radius: 23px;
-  background: #fff;
-  color: #1a2b27;
-  box-shadow: 0 24px 80px #1730273b;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 24px 80px #0000003b;
 }
 
 .lm-delete-dialog::backdrop {
-  background: #14272375;
+  background: #00000075;
 }
 
 .lm-delete-dialog h2 {
@@ -313,7 +313,7 @@
 
 .lm-delete-dialog p {
   margin: 0 0 20px;
-  color: #546460;
+  color: var(--muted);
   font-size: 0.875rem;
   line-height: 1.5;
 }
@@ -324,8 +324,8 @@
   height: 46px;
   place-items: center;
   border-radius: 15px;
-  background: #f9eae6;
-  color: #983731;
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .lm-note-search {
@@ -334,15 +334,15 @@
   align-items: center;
   gap: 10px;
   padding: 0 12px;
-  border: 1px solid var(--line, #dbe5df);
+  border: 1px solid var(--line);
   border-radius: 15px;
-  background: #fff;
-  color: #52645e;
+  background: var(--card);
+  color: var(--muted);
 }
 
 .lm-note-search:focus-within {
-  border-color: #307167;
-  box-shadow: 0 0 0 1px #307167;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
 }
 
 .lm-note-search > svg {
@@ -357,13 +357,13 @@
   border: 0;
   outline: 0;
   background: transparent;
-  color: #182724;
+  color: var(--text);
   font: inherit;
   font-size: 1rem;
 }
 
 .lm-note-search input::placeholder {
-  color: #60706b;
+  color: var(--muted);
   opacity: 1;
 }
 
@@ -376,7 +376,7 @@
   min-height: 44px;
   margin-right: -6px;
   background: transparent;
-  color: #4a5c57;
+  color: var(--muted);
 }
 
 .lm-note-search .lm-clear-search[hidden],
@@ -403,19 +403,19 @@
   align-items: center;
   gap: 5px;
   padding: 4px 10px;
-  border: 1px solid #dbe6e0;
+  border: 1px solid var(--line);
   border-radius: 20px;
-  background: #edf3ef;
-  color: #345952;
+  background: var(--surface-soft);
+  color: var(--primary-dark);
   font-size: 0.8125rem;
   font-weight: 600;
   overflow-wrap: anywhere;
 }
 
 .lm-note-tag.chip.lm-tag-active {
-  border-color: #a2c6bb;
-  background: #d5ebe4;
-  color: #154f44;
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-dark);
 }
 
 .lm-note-tag.chip.lm-tag-small {
@@ -426,7 +426,7 @@
 
 .lm-results-count {
   margin: 0 0 10px;
-  color: var(--muted, #536460);
+  color: var(--muted);
   font-size: 0.8125rem;
   font-weight: 620;
 }
@@ -449,7 +449,7 @@
   padding: 14px 13px;
   border: 0;
   background: transparent;
-  color: var(--ink, #172322);
+  color: var(--text);
   text-align: left;
   cursor: pointer;
 }
@@ -467,8 +467,8 @@
 }
 
 .lm-note-open .lm-note-symbol {
-  background: #e7efeb;
-  color: #3d6760;
+  background: var(--accent-lavender-soft);
+  color: var(--accent-lavender-ink);
 }
 
 .lm-note-chevron {
@@ -478,7 +478,7 @@
 .lm-note-excerpt {
   display: -webkit-box;
   overflow: hidden;
-  color: var(--muted, #56655e);
+  color: var(--muted);
   font-size: 0.875rem;
   line-height: 1.4;
   -webkit-box-orient: vertical;

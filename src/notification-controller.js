@@ -51,7 +51,7 @@ export function createNotificationController({ notifications, device, platform, 
   async function channels() {
     if (platform !== 'android') { status.blockedChannels = []; return; }
     for (const [id, es, en, importance] of [
-      ['reminders', 'Recordatorios', 'Reminders', 3], ['medication', 'Medicación', 'Medication', 4],
+      ['reminders', 'Recordatorios', 'Reminders', 3], ['medication', 'Medicación', 'Medication', 4], ['calendar', 'Calendario', 'Calendar', 3],
       ['capture', 'Registrar el día', 'Record your day', 3], ['test', 'Prueba de avisos', 'Notification test', 4],
     ]) {
       await notifications.createChannel({ id: `moven-${id}`, name: t(es, en), importance, visibility: 0, vibration: true });

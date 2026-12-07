@@ -1,6 +1,8 @@
 import { medicationTypes, normalizeMedicationType, medicationIcon, medicationPresentation } from './medication-types.js';
 import { MEDICATION_FREQUENCIES, MEDICATION_MEALS, createMedicationTiming, anchorMedicationTiming, normalizeMedicationSchedule, medicationOccurrencesForDay, medicationFrequencyLabel, medicationIntervalHours } from './medication-schedule.js';
-import { medicationScheduleForDay, medicationDosesForDay, applyMedicationSchedule, changeMedicationDoseStatus, timingForMedicationEdit } from './medication-history.js';
+import { medicationScheduleForDay, medicationDosesForDay, applyMedicationSchedule, changeMedicationDoseStatus, timingForMedicationEdit, previousPendingMedicationDoses, medicationEstimatedLabel } from './medication-history.js';
+import { registerMedicationHistoryEditor } from './medication-dose-ui.js';
+import { MAX_EVENT_ALERTS, createEventAlerts, normalizeEventAlerts } from './calendar-alerts.js';
 
 const doseKey = (id, date, time) => [id, date, time].join('|');
 const midnight = (date) => new Date(`${date}T00:00:00Z`);
@@ -104,24 +106,36 @@ export function registerPlanning(app) {
 
   app.medicationDoses = doseList;
   app.pendingMedicationDoses = () => doseList(app.today).filter((entry) => entry.status === 'pending');
+  app.previousPendingMedicationDoses = options => previousPendingMedicationDoses(app.state,app.today,{locale:app.locale??'es-EC',...options});
   app.action('planning-back', () => app.back());
-  app.action('medication-status', async ({ id, time, day, status }) => {
-    if (medicationSaving) return;
-    if (!(status === 'taken' || status === 'omitted' || status === 'pending') || !isDay(day) || day > app.today || !isTime(time)) return;
+  app.saveMedicationDose = async ({ id, time, day, status, actualAt, approximate=false }) => {
+    if (medicationSaving) return false;
+    if (!(status === 'taken' || status === 'omitted' || status === 'pending') || !isDay(day) || day > app.today || !isTime(time)) return false;
     const entry = doseList(day).find(row => row.id === id && row.time === time);
-    const next = changeMedicationDoseStatus(app.state,{id,time,day,status});
-    if (!entry || !next) return;
+    const next = changeMedicationDoseStatus(app.state,{id,time,day,status,actualAt,approximate});
+    if (!entry || !next) return false;
     const presentation = app.medicationPresentation(entry.medicationType);
     medicationSaving=true;
     try {
       const saved=await persistMedication(next,status === 'taken' ? presentation.confirmedLabel : status === 'omitted' ? t('Registro marcado como omitido', 'Medication marked as skipped') : entry.historical ? t('Registro deshecho', 'Record undone') : t('Registro marcado como pendiente', 'Medication marked as pending'));
-      if (saved) app.render();
+      return saved;
     } finally {medicationSaving=false;}
+  };
+  registerMedicationHistoryEditor(app);
+  app.action('medication-status', async ({id,time,day,status}) => {
+    const entry=doseList(day).find(row=>row.id===id&&row.time===time);
+    if(!entry)return;
+    // Older pending doses ask what really happened; confirming today records now.
+    if(day<app.today&&status==='taken'){app.go('medication-dose-edit',{id,time,day});return;}
+    const moment=new Date(app.now??Date.now());
+    const actualAt=status==='taken'&&Number.isFinite(moment.valueOf())?moment.toISOString():undefined;
+    if(await app.saveMedicationDose({id,time,day,status,actualAt}))app.render();
   });
 
   function doseRow(entry, actions) {
     const presentation = app.medicationPresentation(entry.medicationType);
-    const info = [entry.time, entry.context, presentation.label, entry.dose].filter(Boolean).join(' · ');
+    const actual = entry.actualAt ? `${t('Hora real','Actual time')}: ${new Intl.DateTimeFormat(app.locale ?? 'es-EC',{dateStyle:'short',timeStyle:'short'}).format(new Date(entry.actualAt))}${entry.approximate?t(' (aproximada)',' (approximate)'):''}` : entry.status==='taken' ? t('Hora real no registrada','Actual time not recorded') : '';
+    const info = [entry.flexible||entry.date!==app.today?`${t('Jornada','Personal day')}: ${app.date(entry.date)}`:'',entry.flexible?`${t('Aviso estimado','Estimated alert')}: ${medicationEstimatedLabel(entry,app.locale??'es-EC')}`:entry.time, entry.context, presentation.label, entry.dose,actual].filter(Boolean).join(' · ');
     const update = (status, label, style) => `<button type="button" class="btn ${style}" data-action="medication-status"
       data-id="${esc(entry.id)}" data-day="${esc(entry.date)}" data-time="${esc(entry.time)}" data-status="${status}"
       aria-label="${esc(`${label}: ${entry.name}, ${entry.time}`)}">${label}</button>`;
@@ -131,9 +145,9 @@ export function registerPlanning(app) {
         <span class="row-copy"><strong class="row-title">${esc(entry.name)}</strong><span class="row-meta">${esc(info)}</span></span>
         <span class="planning-status ${entry.status}">${({ pending: presentation.pendingLabel, taken: presentation.takenLabel, omitted: presentation.omittedLabel })[entry.status]}</span>
       </div>
-      ${actions ? `<div class="planning-dose-actions">${entry.status === 'pending'
+      <div class="planning-dose-actions">${actions ? entry.status === 'pending'
         ? update('omitted', t('Omitir', 'Skip'), 'btn-text') + update('taken', presentation.confirmLabel, 'btn-secondary')
-        : update('pending', entry.historical ? t('Deshacer registro','Undo record') : t('Volver a pendiente', 'Mark pending'), 'btn-text')}</div>` : ''}
+        : update('pending', entry.historical ? t('Deshacer registro','Undo record') : t('Volver a pendiente', 'Mark pending'), 'btn-text') : ''}<button class="btn btn-text" type="button" ${nav('medication-dose-edit',{id:entry.id,day:entry.date,time:entry.time})}>${entry.status==='pending'?t('Registrar otra hora','Log another time'):t('Corregir registro','Correct entry')}</button></div>
     </article>`;
   }
 
@@ -143,6 +157,7 @@ export function registerPlanning(app) {
     return `<section>${app.heading(t('Medicación de hoy', 'Today’s medication'), today.length ? t(`${progress} de ${today.length} confirmadas`, `${progress} of ${today.length} confirmed`) : '')}
       ${today.length ? `<div class="list-card planning-doses">${today.map((entry) => doseRow(entry, true)).join('')}</div>`
         : app.empty('pill', t('Hoy no tienes medicación programada', 'No medication scheduled today'), t('Agrega un horario diario para verlo en Hoy.', 'Add a daily schedule to see it in Today.'))}</section>
+      ${previousPendingSection(0,5)}
       <section>${app.heading(t('Horarios diarios', 'Daily schedules'))}
         ${app.state.medication.length ? `<div class="list-card">${app.state.medication.map((item) => {
           const current = scheduleForDay(item, app.today);
@@ -158,9 +173,15 @@ export function registerPlanning(app) {
           return `<button class="list-row" type="button" ${nav('medication-edit', { id: item.id })}>
             <span class="leading aqua">${medicationIcon(schedule.medicationType, 21)}</span><span class="row-copy">
               <strong class="row-title">${esc(schedule.name)}</strong><span class="row-meta">${esc(app.medicationPresentation(schedule.medicationType).label)} · ${esc(scheduleLabel + change)}</span>
-            </span>${icon('edit', 17)}</button>${upcoming.filter(change=>change!==schedule).map(change=>`<button type="button" class="btn btn-text" ${nav('medication-edit',{id:item.id,scheduleStart:change.start})}>${esc(t('Editar cambio programado','Edit scheduled change'))}: ${esc(app.date(change.start))} · ${esc(change.name)}</button>`).join('')}`;
+            </span>${icon('chevron-right', 17)}</button>${upcoming.filter(change=>change!==schedule).map(change=>`<button type="button" class="btn btn-text" ${nav('medication-edit',{id:item.id,scheduleStart:change.start})}>${esc(t('Ver cambio programado','View scheduled change'))}: ${esc(app.date(change.start))} · ${esc(change.name)}</button>`).join('')}`;
         }).join('')}</div>` : app.empty('clock', t('Aún no tienes horarios', 'No schedules yet'), t('Usa Nuevo horario para programar tu medicación diaria.', 'Use New schedule to plan your daily medication.'))}</section>
       <p class="planning-hint">${icon('bell', 16)} <span>${t('Consulta tu medicación pendiente en Hoy. Configura los avisos en Ajustes.', 'Check your pending medication in Today. Configure alerts in Settings.')}</span></p>`;
+  }
+
+  function previousPendingSection(offset=0,limit=20) {
+    const rows=app.previousPendingMedicationDoses({limit:limit+1,offset});
+    if(!rows.length)return '';
+    return `<section>${app.heading(t('Pendientes de jornadas anteriores','Pending from earlier days'))}<p class="planning-hint">${t('Siguen aquí hasta que registres lo que ocurrió o los marques como omitidos. No son tomas adicionales.','They remain until you record what happened or mark them as skipped. They are not extra doses.')}</p><div class="list-card planning-doses">${rows.slice(0,limit).map(entry=>doseRow(entry,true)).join('')}</div><div class="form-actions">${offset?`<button class="btn btn-text" type="button" ${nav('medication',{tab:'pending',offset:Math.max(0,offset-20)})}>${t('Anteriores','Previous')}</button>`:''}${rows.length>limit?`<button class="btn btn-secondary" type="button" ${nav('medication',{tab:'pending',offset:offset+limit})}>${t('Ver más pendientes','View more pending')}</button>`:''}</div></section>`;
   }
 
   function medicationHistory(end) {
@@ -170,7 +191,7 @@ export function registerPlanning(app) {
     const later = end < app.today;
     const start = app.date(days[6]);
     const last = app.date(end);
-    return `<section>${app.heading(t('Historial de medicación', 'Medication history'))}
+    return `<section>${app.heading(t('Historial de medicación', 'Medication history'))}<button class="btn btn-secondary" type="button" ${nav('medication-dose-pick')}>${icon('plus',16)} ${t('Añadir una toma olvidada','Add a missed dose')}</button>
       <div class="planning-stepper"><button class="icon-btn" type="button" aria-label="${t('Siete días anteriores', 'Previous seven days')}"
         data-action="medication-view" data-tab="history" data-end="${shiftDate(end, -7)}" ${earlier ? '' : 'disabled'}>${icon('chevron-left', 19)}</button>
         <strong>${esc(`${start} – ${last}`)}</strong>
@@ -185,8 +206,10 @@ export function registerPlanning(app) {
     </section>`;
   }
 
-  app.register('medication', ({ tab, end }) => {
+  app.register('medication', ({ tab, end,offset }) => {
     const history = tab === 'history';
+    const previous = tab === 'pending';
+    const pageOffset=Number.isSafeInteger(Number(offset))&&Number(offset)>=0?Number(offset):0;
     const endDate = isDay(end) && end <= app.today ? end : app.today;
     return app.page({
       title: t('Medicación', 'Medication'),
@@ -194,9 +217,9 @@ export function registerPlanning(app) {
       actions: opening('medication-new', t('Nuevo horario', 'New schedule')),
       body: `<div class="stack planning-medication">
         <div class="segment" role="group" aria-label="${t('Vistas de medicación', 'Medication views')}">
-          <button type="button" data-action="medication-view" data-tab="today" aria-pressed="${!history}">${t('Medicación de hoy', 'Today’s medication')}</button>
+          <button type="button" data-action="medication-view" data-tab="today" aria-pressed="${!history&&!previous}">${t('Medicación de hoy', 'Today’s medication')}</button>
           <button type="button" data-action="medication-view" data-tab="history" aria-pressed="${history}">${t('Historial', 'History')}</button>
-        </div>${history ? medicationHistory(endDate) : medicationOverview()}
+        </div>${history ? medicationHistory(endDate) : previous ? previousPendingSection(pageOffset)||app.empty('pill',t('No quedan pendientes anteriores','No earlier pending doses'),'') : medicationOverview()}
       </div>`,
     });
   });
@@ -221,7 +244,7 @@ export function registerPlanning(app) {
     return `<label class="field"><span>${t('Frecuencia', 'Frequency')}</span><select name="frequency" data-medication-frequency>${MEDICATION_FREQUENCIES.map(mode => `<option value="${mode}" ${mode === frequency ? 'selected' : ''}>${esc(medicationFrequencyLabel({ frequency: mode }, t('es', 'en')))}</option>`).join('')}</select></label>
       ${panel('daily', field(t('Hora de la toma', 'Dose time'), 'dailyTime', config.time ?? schedule.times[0] ?? '09:00', 'daily'))}
       ${panel('interval', `${field(t('Hora original de la primera toma', 'Original first dose time'), 'anchorTime', config.anchorTime ?? '06:00', 'interval')}${anchorInfo}<p class="planning-hint">${t('El intervalo continúa durante la noche y entre días, contando desde la primera toma. Al viajar, las horas locales se ajustan para conservarlo.', 'The interval continues overnight and across days, starting from the first dose. When you travel, local times adjust to preserve it.')}</p>`)}
-      ${panel('wake-sleep', `<div class="planning-date-fields">${field(t('Al despertar', 'On waking'), 'wakeTime', config.wakeTime ?? '07:00', 'wake-sleep')}${field(t('Al dormir', 'At bedtime'), 'sleepTime', config.sleepTime ?? '22:00', 'wake-sleep')}</div><p class="planning-hint">${t('Usa tus horas habituales; MOVEN no detecta automáticamente cuándo te despiertas o duermes.', 'Enter your usual times; MOVEN does not automatically detect waking or sleeping.')}</p>`)}
+      ${panel('wake-sleep', `<div class="planning-date-fields">${field(t('Aviso al despertar (estimado)', 'Estimated waking alert'), 'wakeTime', config.wakeTime ?? '07:00', 'wake-sleep')}${field(t('Aviso al dormir (estimado)', 'Estimated bedtime alert'), 'sleepTime', config.sleepTime ?? '22:00', 'wake-sleep')}</div><p class="planning-hint">${t('Estas horas solo sirven para los avisos. Confirma cuando realmente lo hagas. Si la hora de dormir es anterior a la de despertar, el aviso queda en la madrugada siguiente y pertenece a la jornada anterior. MOVEN no detecta automáticamente cuándo duermes.', 'These times are only for alerts. Confirm when it actually happens. A bedtime earlier than waking falls on the following morning and belongs to the previous personal day. MOVEN does not detect sleep.')}</p>`)}
       ${panel('after-meals', `<div class="medication-meal-times">${MEDICATION_MEALS.map(meal => {
         const chosen = meals.find(entry => entry.meal === meal);
         const active = frequency === 'after-meals';
@@ -489,6 +512,41 @@ export function registerPlanning(app) {
   });
 
   app.action('planning-calendar-view', ({ day, view }) => app.go('calendar', { day, view }, { replace: true }));
+  function eventAlertRow(offset=0) {
+    const unit=offset%1440===0?'days':offset%60===0?'hours':'minutes';
+    const amount=unit==='days'?offset/1440:unit==='hours'?offset/60:offset;
+    return `<div class="event-alert-row" data-event-alert-row><label class="field"><span>${t('Anticipación','In advance')}</span><input name="alertAmount" type="number" min="0" max="525600" step="1" required value="${amount}"></label><label class="field"><span>${t('Unidad','Unit')}</span><select name="alertUnit"><option value="days" ${unit==='days'?'selected':''}>${t('días antes','days before')}</option><option value="hours" ${unit==='hours'?'selected':''}>${t('horas antes','hours before')}</option><option value="minutes" ${unit==='minutes'?'selected':''}>${t('minutos antes','minutes before')}</option></select></label><button class="icon-btn" type="button" data-action="event-remove-alert" aria-label="${t('Quitar aviso','Remove alert')}">${icon('trash',18)}</button></div>`;
+  }
+  function eventAlertFields(event) {
+    const alerts=event?normalizeEventAlerts(event):{enabled:true,time:'09:00',offsets:[1440,0]};
+    return `<fieldset class="event-alert-fields"><legend>${t('Avisos del evento','Event alerts')}</legend><label class="planning-checkbox"><input type="checkbox" name="eventAlertsEnabled" ${alerts.enabled?'checked':''}><span>${t('Avisarme de este evento','Notify me about this event')}</span></label><div data-event-alert-settings ${alerts.enabled?'':'hidden'}><label class="field" data-event-all-day-time ${event?.time?'hidden':''}><span>${t('Hora de aviso para todo el día','Alert time for all-day events')}</span><input name="eventAlertTime" type="time" required value="${esc(alerts.time)}" ${alerts.enabled&&!event?.time?'':'disabled'}></label><p class="settings-hint">${t('0 días significa el mismo día. En eventos con hora, los avisos se calculan desde esa hora. Puedes añadir hasta 10 anticipaciones distintas.','0 days means the same day. Timed event alerts are calculated from the event time. Add up to 10 different advance alerts.')}</p><div class="event-alert-rows" data-event-alert-rows>${(alerts.offsets.length?alerts.offsets:[0]).map(eventAlertRow).join('')}</div><button class="btn btn-secondary" type="button" data-action="event-add-alert">${icon('plus',16)} ${t('Añadir aviso','Add alert')}</button></div><p class="settings-hint">${t('Activa los avisos del calendario y el permiso de notificaciones en Configuración. Los eventos anteriores no reciben avisos hasta que los configures.','Enable calendar alerts and notification permission in Settings. Older events receive no alerts until you configure them.')}</p></fieldset>`;
+  }
+  function refreshEventAlertForm(form) {
+    if(!form)return;
+    const enabled=form.querySelector('[name="eventAlertsEnabled"]').checked;
+    const settings=form.querySelector('[data-event-alert-settings]');settings.hidden=!enabled;
+    settings.querySelectorAll('input,select,button').forEach(field=>field.disabled=!enabled);
+    const hasTime=!!form.querySelector('[name="time"]').value;
+    form.querySelector('[data-event-all-day-time]').hidden=hasTime;
+    form.querySelector('[name="eventAlertTime"]').disabled=!enabled||hasTime;
+    const rows=[...form.querySelectorAll('[data-event-alert-row]')];
+    rows.forEach((row,index)=>{const button=row.querySelector('button');button.disabled=!enabled||rows.length===1;button.setAttribute('aria-label',`${t('Quitar aviso','Remove alert')} ${index+1}`);});
+    form.querySelector('[data-action="event-add-alert"]').disabled=!enabled||rows.length>=MAX_EVENT_ALERTS;
+  }
+  app.action('event-add-alert',(_,button)=>{
+    const form=button.closest('form'),rows=form.querySelector('[data-event-alert-rows]');
+    if(rows.childElementCount>=MAX_EVENT_ALERTS)return;
+    rows.insertAdjacentHTML('beforeend',eventAlertRow(0));refreshEventAlertForm(form);rows.lastElementChild.querySelector('input').focus();
+  });
+  app.action('event-remove-alert',(_,button)=>{
+    const form=button.closest('form'),row=button.closest('[data-event-alert-row]');
+    if(row.parentElement.childElementCount<=1)return;
+    const next=row.nextElementSibling??row.previousElementSibling;row.remove();refreshEventAlertForm(form);next.querySelector('input').focus();
+  });
+  if(typeof document!=='undefined')document.addEventListener('change',({target})=>{
+    const form=target.closest?.('[data-form="planning-event"]');
+    if(form&&(target.name==='eventAlertsEnabled'||target.name==='time'))refreshEventAlertForm(form);
+  });
   function eventForm(event, day, view) {
     return app.page({
       title: event ? t('Editar evento', 'Edit event') : t('Nuevo evento', 'New event'),
@@ -502,6 +560,7 @@ export function registerPlanning(app) {
         </div>
         <label class="planning-checkbox"><input type="checkbox" name="important" ${event?.important ? 'checked' : ''}><span>${t('Marcar como fecha importante', 'Mark as important date')}</span></label>
         <label class="field"><span>${t('Notas', 'Notes')} <small>${t('(opcional)', '(optional)')}</small></span><textarea name="notes" rows="3" maxlength="300" placeholder="${t('Detalles que quieres recordar', 'Details you want to remember')}">${esc(event?.notes ?? '')}</textarea></label>
+        ${eventAlertFields(event)}
         ${formActions(t('Guardar evento', 'Save event'))}
       </form>`,
     });
@@ -512,21 +571,36 @@ export function registerPlanning(app) {
     const item = app.state.calendarEvents.find((event) => event.id === id);
     return item ? eventForm(item, item.date, view) : app.page({ title: t('Evento no disponible', 'Event unavailable'), body: app.empty('calendar', t('Evento no disponible', 'Event unavailable'), t('Vuelve a Calendario para consultar la agenda.', 'Return to Calendar to view the agenda.')) });
   });
-  app.form('planning-event', (data) => {
+  let eventSaving=false;
+  app.form('planning-event', async (data,form) => {
+    if(eventSaving)return false;
     const id = data.get('id');
     const event = app.state.calendarEvents.find((item) => item.id === id);
     if (id && !event) return;
-    const title = data.get('title').trim();
+    const title = String(data.get('title')??'').trim();
     const date = data.get('date');
     const time = data.get('time');
     if (!title || !isDay(date) || (time && !isTime(time))) {
       app.toast(t('Revisa el título, la fecha y la hora.', 'Check the title, date and time.'));
       return;
     }
-    const entry = { title, date, time, notes: data.get('notes').trim(), important: data.has('important') };
-    if (event) Object.assign(event, entry);
-    else app.state.calendarEvents.push({ id: app.id(), ...entry });
-    app.go('calendar', { day: date, view: data.get('view') }, { replace: true });
-    app.save(event ? t('Cambios guardados', 'Changes saved') : t('Evento guardado', 'Event saved'));
+    const enabled=data.has('eventAlertsEnabled');
+    const amounts=data.getAll('alertAmount'),units=data.getAll('alertUnit');
+    const multiplier={days:1440,hours:60,minutes:1};
+    const offsets=enabled?amounts.map((amount,index)=>String(amount).trim()&&Number.isInteger(Number(amount))&&multiplier[units[index]]?Number(amount)*multiplier[units[index]]:NaN):(event?.alerts?.offsets??[]);
+    const alerts=createEventAlerts({enabled,time:data.get('eventAlertTime')||event?.alerts?.time||'09:00',offsets});
+    if(!alerts||(enabled&&(amounts.length!==units.length||new Set(offsets).size!==offsets.length))) {
+      app.toast(t('Revisa los avisos: usa anticipaciones distintas entre 0 y 365 días, con una hora válida.','Check alerts: use different advance times between 0 and 365 days, with a valid time.'));return false;
+    }
+    const entry = { title, date, time, notes: String(data.get('notes')??'').trim(), important: data.has('important'),alerts };
+    const next=structuredClone(app.state);
+    if(event)Object.assign(next.calendarEvents.find(item=>item.id===id),entry);
+    else next.calendarEvents.push({id:app.id(),...entry});
+    eventSaving=true;const submit=form?.querySelector?.('[type="submit"]');if(submit)submit.disabled=true;
+    try {
+      const saved=await persistMedication(next,event?t('Cambios guardados','Changes saved'):t('Evento guardado','Event saved'));
+      if(saved)app.go('calendar',{day:date,view:data.get('view')},{replace:true});
+      return saved;
+    } finally {eventSaving=false;if(submit?.isConnected)submit.disabled=false;}
   });
 }

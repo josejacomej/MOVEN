@@ -155,19 +155,14 @@ export function registerGymNutrition(app) {
   }
 
   function routineRow(routine, inPicker = false) {
-    const target = inPicker ? `data-action="select-routine" data-id="${esc(routine.id)}"` : app.nav('session-new', { id: routine.id });
+    const target = inPicker ? `data-action="select-routine" data-id="${esc(routine.id)}"` : app.nav('record-detail', { collection:'routines',id: routine.id });
     const schedule = routine.date && routine.time ? ` · ${dayLabel(routine.date)}, ${routine.time}` : '';
     const row = `<button type="button" class="list-row" ${target}>
       <span class="leading lm-gym-tint">${icon('dumbbell', 21)}</span>
       <span class="row-copy"><span class="row-title">${esc(routine.title)}</span><span class="row-meta">${esc(exerciseCount(routine) + schedule)}</span></span>
       ${forward()}
     </button>`;
-    return inPicker ? row : `<article class="lm-gym-routine">${row}
-      <div class="lm-gym-routine-actions">
-        <button type="button" class="btn btn-text" ${app.nav('routine-edit', { id: routine.id })} aria-label="${esc(t('Editar ', 'Edit ') + routine.title)}">${icon('edit', 16 )} ${t('Editar', 'Edit')}</button>
-        <button type="button" class="btn btn-text" ${app.nav('routine-copy', { id: routine.id })} aria-label="${esc(t('Duplicar ', 'Duplicate ') + routine.title)}">${icon('plus', 16 )} ${t('Duplicar', 'Duplicate')}</button>
-      </div>
-    </article>`;
+    return inPicker ? row : `<article class="lm-gym-routine">${row}</article>`;
   }
 
   function sessionRow(session) {
@@ -190,7 +185,7 @@ export function registerGymNutrition(app) {
 
   function exerciseCatalog() {
     return `${app.heading(t('Biblioteca de ejercicios', 'Exercise library'), t('Ilustraciones originales por patrón de movimiento.', 'Original movement pattern illustrations.'), `<button class="btn btn-secondary" type="button" ${app.nav('exercise-new')}>${icon('plus', 18)}${t('Registrar ejercicio', 'Register exercise')}</button>`)}
-      <div class="lm-v03-exercises">${catalog().map((exercise) => `<article class="card lm-v03-exercise">${exerciseVisual(exercise.pattern, builtinName(exercise), esc)}<h3>${esc(builtinName(exercise))}</h3><p>${esc(exercise.muscleEn ? t(exercise.muscle, exercise.muscleEn) : exercise.muscle)} · ${esc(exercise.pattern)}</p><button type="button" class="btn btn-text" ${app.nav('routine-new', { exerciseId: exercise.id })}>${t('Crear rutina', 'Create routine')}</button></article>`).join('')}</div>`;
+      <div class="lm-v03-exercises">${catalog().map((exercise) => `<article class="card lm-v03-exercise">${exerciseVisual(exercise.pattern, builtinName(exercise), esc)}<h3>${esc(builtinName(exercise))}</h3><p>${esc(exercise.muscleEn ? t(exercise.muscle, exercise.muscleEn) : exercise.muscle)} · ${esc(exercise.pattern)}</p>${app.state.customExercises?.some(item=>item.id===exercise.id)?`<button type="button" class="btn btn-secondary" ${app.nav('record-detail',{collection:'customExercises',id:exercise.id})}>${t('Ver ejercicio','View exercise')}</button>`:`<button type="button" class="btn btn-text" ${app.nav('routine-new', { exerciseId: exercise.id })}>${t('Crear rutina', 'Create routine')}</button>`}</article>`).join('')}</div>`;
   }
 
   function templates() {
@@ -528,7 +523,7 @@ export function registerGymNutrition(app) {
             <div><h3>${esc(recipe.title)}</h3><p>${recipe.foods.map(({ name, portion }) => esc(`${name} · ${portion}`)).join(' / ')}</p>${recipeNutritionSummary(recipe)}</div>
           </div>
           <div class="lm-recipe-actions">
-            <button type="button" class="btn btn-text" ${app.nav('recipe-edit', { id: recipe.id })}>${t('Editar', 'Edit')}<span class="lm-nutrition-sr"> ${esc(recipe.title)}</span></button>
+            <button type="button" class="btn btn-text" ${app.nav('recipe-edit', { id: recipe.id })}>${t('Ver receta', 'View recipe')}<span class="lm-nutrition-sr"> ${esc(recipe.title)}</span></button>
             <button type="button" class="btn btn-secondary" ${app.nav('meal-quick', { day, templateId: recipe.id })}>${t('Usar receta', 'Use recipe')}<span class="lm-nutrition-sr"> ${esc(recipe.title)}</span></button>
           </div>
         </article>`).join('') : app.empty('utensils', t('Sin recetas guardadas', 'No saved recipes'), t('Cuando guardes una receta, podrás usarla para planificar o registrar comidas.', 'Save a recipe to use it for planning or recording meals.'))}

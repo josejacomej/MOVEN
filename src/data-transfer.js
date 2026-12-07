@@ -159,7 +159,7 @@ function validateSettings(settings) {
   }
   for (const key of ['notifications', 'widget']) if (Object.hasOwn(settings, key)) {
     if (!object(settings[key])) fail('structure', `settings.${key}`);
-    const booleans = key === 'widget' ? ['showBalance', 'showHabits', 'showReminder', 'showMedication', 'showActivity'] : ['enabled', 'reminders', 'medication', 'capture', 'exactEnabled'];
+    const booleans = key === 'widget' ? ['showBalance', 'showHabits', 'showReminder', 'showMedication', 'showActivity'] : ['enabled', 'reminders', 'medication', 'calendar', 'capture', 'exactEnabled'];
     for (const field of booleans) if (Object.hasOwn(settings[key], field)) boolean(settings[key][field], `settings.${key}.${field}`);
     if (key === 'notifications') {
       const notification = settings[key];
@@ -357,6 +357,11 @@ export function validateBackupState(input) {
         if(!object(snapshot))fail('structure',q);
         text(snapshot.name,`${q}.name`,true);text(snapshot.dose,`${q}.dose`);
         choice(snapshot.medicationType,medicationTypes.map(item=>item.type),`${q}.medicationType`);
+        if(Object.hasOwn(snapshot,'actualAt'))timestamp(snapshot.actualAt,`${q}.actualAt`);
+        if(Object.hasOwn(snapshot,'estimatedAt'))timestamp(snapshot.estimatedAt,`${q}.estimatedAt`);
+        if(Object.hasOwn(snapshot,'approximate'))boolean(snapshot.approximate,`${q}.approximate`);
+        if(Object.hasOwn(snapshot,'context'))text(snapshot.context,`${q}.context`);
+        if(Object.hasOwn(snapshot,'slot'))choice(snapshot.slot,['wake','sleep'],`${q}.slot`);
         if(!['taken','omitted'].includes(state.medicationLog[`${r.id}|${key}`]))fail('reference',q);
       }
     }
@@ -378,6 +383,15 @@ export function validateBackupState(input) {
   for (const [i, r] of state.calendarEvents.entries()) {
     const p = `calendarEvents.${i}`; text(r.title, `${p}.title`, true); text(r.notes, `${p}.notes`);
     day(r.date, `${p}.date`); time(r.time, `${p}.time`, true); boolean(r.important, `${p}.important`);
+    // Absent alerts keep older v3/v4 events silent until the user configures them.
+    if(Object.hasOwn(r,'alerts')){
+      if(!object(r.alerts))fail('structure',`${p}.alerts`);
+      boolean(r.alerts.enabled,`${p}.alerts.enabled`);time(r.alerts.time,`${p}.alerts.time`);
+      array(r.alerts.offsets,`${p}.alerts.offsets`);
+      if(r.alerts.offsets.length>10||new Set(r.alerts.offsets).size!==r.alerts.offsets.length)fail('value',`${p}.alerts.offsets`);
+      r.alerts.offsets.forEach((offset,n)=>number(offset,`${p}.alerts.offsets.${n}`,true,0,525600));
+      if(r.alerts.enabled&&!r.alerts.offsets.length)fail('value',`${p}.alerts.offsets`);
+    }
   }
   return state;
 }

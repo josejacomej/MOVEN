@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="colorPrimary">#086052</color>
-    <color name="colorPrimaryDark">#064742</color>
-    <color name="colorAccent">#086052</color>
+    <color name="colorPrimary">#4D6078</color>
+    <color name="colorPrimaryDark">#17283E</color>
+    <color name="colorAccent">#4D6078</color>
     <color name="moven_surface">#F4F7FB</color>
 </resources>

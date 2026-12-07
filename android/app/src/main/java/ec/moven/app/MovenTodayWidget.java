@@ -7,8 +7,6 @@ import android.appwidget.AppWidgetProvider;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.content.res.Configuration;
-import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
@@ -45,7 +43,7 @@ public class MovenTodayWidget extends AppWidgetProvider {
         String action = intent.getAction();
         if (REFRESH.equals(action) || Intent.ACTION_DATE_CHANGED.equals(action) || Intent.ACTION_TIME_CHANGED.equals(action)
                 || Intent.ACTION_TIMEZONE_CHANGED.equals(action) || Intent.ACTION_BOOT_COMPLETED.equals(action)
-                || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) refreshAll(context);
+                || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action) || Intent.ACTION_CONFIGURATION_CHANGED.equals(action)) refreshAll(context);
     }
 
     @Override public void onDisabled(Context context) {
@@ -120,7 +118,6 @@ public class MovenTodayWidget extends AppWidgetProvider {
             views.setInt(R.id.widget_habits, "setMaxLines", 1);
             views.setTextViewText(R.id.widget_habits, habits.text.replace('\n', ' '));
         }
-        views.setProgressBar(R.id.widget_habit_progress, 10000, (int) Math.round(habits.percent * 100), false);
         views.setContentDescription(R.id.widget_habit_progress, Math.round(habits.percent) + "% " + (en ? "daily habit progress" : "de avance diario en hábitos"));
         views.setTextViewText(R.id.widget_encouragement, habits.percent >= 100 ? (en ? "Today's habits complete. Well done!" : "Hábitos de hoy completos. ¡Bien hecho!") : habits.percent >= 50 ? (en ? "You're more than halfway there" : "Ya has recorrido la mitad del camino") : habits.percent > 0 ? (en ? "Every step counts. Keep moving." : "Cada avance cuenta. Sigue en movimiento.") : (en ? "A small step to start your day" : "Un pequeño paso para empezar tu día"));
         views.setTextViewText(R.id.widget_reminder, reminder(data, en, locale));
@@ -130,7 +127,6 @@ public class MovenTodayWidget extends AppWidgetProvider {
             views.setInt(R.id.widget_medication, "setMaxLines", 1);
             views.setTextViewText(R.id.widget_medication, medication.text.replace('\n', ' '));
         }
-        views.setImageViewResource(R.id.widget_medication_icon, medication.icon);
         views.setViewVisibility(R.id.widget_medication_icon, medication.present ? View.VISIBLE : View.GONE);
         views.setTextViewText(R.id.widget_activity, activity(data, today, en, locale));
         views.setOnClickPendingIntent(R.id.widget_root, open(context, "today", 710));
@@ -143,7 +139,7 @@ public class MovenTodayWidget extends AppWidgetProvider {
         views.setOnClickPendingIntent(R.id.widget_gym_shortcut, open(context, "gym", 718));
         views.setOnClickPendingIntent(R.id.widget_food_shortcut, open(context, "nutrition", 719));
         views.setOnClickPendingIntent(R.id.widget_refresh, PendingIntent.getBroadcast(context, 720, new Intent(context, MovenTodayWidget.class).setAction(REFRESH), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
-        applyTheme(context, views, settings);
+        MovenWidgetTheme.applyToday(context, views, settings, habits.percent, medication.icon);
         manager.updateAppWidget(id, views);
     }
 
@@ -240,24 +236,6 @@ public class MovenTodayWidget extends AppWidgetProvider {
         format.setMinimumFractionDigits(2); format.setMaximumFractionDigits(2);
         return code + (en ? " · Assets " : " · Patrimonio ") + format.format(assets / 100) + (en ? " · Debt " : " · Deuda ") + format.format(debt / 100)
                 + (en ? "\nNet " : "\nNeto ") + format.format((assets - debt) / 100);
-    }
-
-    private static void applyTheme(Context context, RemoteViews views, JSONObject settings) {
-        String mode = settings.optString("theme", "system"), palette = settings.optString("palette", "teal");
-        boolean dark = "dark".equals(mode) || ("system".equals(mode) && (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES);
-        int background, accent;
-        switch (palette) {
-            case "ocean": background = dark ? R.drawable.widget_ocean_dark : R.drawable.widget_ocean_light; accent = Color.parseColor(dark ? "#93CCFF" : "#175DA1"); break;
-            case "violet": background = dark ? R.drawable.widget_violet_dark : R.drawable.widget_violet_light; accent = Color.parseColor(dark ? "#D4B5FF" : "#6B3DB5"); break;
-            case "sunset": background = dark ? R.drawable.widget_sunset_dark : R.drawable.widget_sunset_light; accent = Color.parseColor(dark ? "#FFBD93" : "#9C471F"); break;
-            default: background = dark ? R.drawable.widget_teal_dark : R.drawable.widget_teal_light; accent = Color.parseColor(dark ? "#8DE0BD" : "#086052");
-        }
-        int text = Color.parseColor(dark ? "#F1F5FA" : "#172A3B"), muted = Color.parseColor(dark ? "#C3CFDA" : "#4C6172");
-        views.setInt(R.id.widget_root, "setBackgroundResource", background);
-        for (int section : new int[]{R.id.widget_balance_section, R.id.widget_habits_section, R.id.widget_reminder_section, R.id.widget_medication_section, R.id.widget_activity_section}) views.setInt(section, "setBackgroundResource", dark ? R.drawable.widget_card_dark : R.drawable.widget_card_light);
-        for (int label : new int[]{R.id.widget_title, R.id.widget_encouragement, R.id.widget_refresh, R.id.widget_gym_shortcut, R.id.widget_food_shortcut, R.id.widget_balance_section_arrow, R.id.widget_habits_section_arrow, R.id.widget_reminder_section_arrow, R.id.widget_medication_section_arrow, R.id.widget_activity_section_arrow}) views.setTextColor(label, accent);
-        for (int label : new int[]{R.id.widget_balance, R.id.widget_habits, R.id.widget_reminder, R.id.widget_medication, R.id.widget_activity}) views.setTextColor(label, text);
-        for (int label : new int[]{R.id.widget_date, R.id.widget_position, R.id.widget_balance_label, R.id.widget_habits_label, R.id.widget_reminder_label, R.id.widget_medication_label, R.id.widget_activity_label}) views.setTextColor(label, muted);
     }
 
     private static double positive(double value, double fallback) { return Double.isFinite(value) && value > 0 ? value : fallback; }
@@ -362,6 +340,7 @@ public class MovenTodayWidget extends AppWidgetProvider {
 
     private static MedicationSummary medication(JSONObject data, LocalDate today, boolean en) {
         String day = today.toString(), nextTime = "";
+        long nextAt = Long.MAX_VALUE;
         JSONObject next = null;
         JSONArray medication = list(data, "medication");
         JSONObject logs = object(data, "medicationLog");
@@ -383,16 +362,107 @@ public class MovenTodayWidget extends AppWidgetProvider {
                 String time = times.optString(j);
                 String status = logs.optString(record.optString("id") + "|" + day + "|" + time, "pending");
                 if (!time.matches("(?:[01]\\d|2[0-3]):[0-5]\\d") || !"pending".equals(status)) continue;
-                if (next == null || time.compareTo(nextTime) < 0) { next = active; nextTime = time; }
+                long at = medicationOrder(active, today, time);
+                if (next == null || at < nextAt) { next = active; nextTime = time; nextAt = at; }
             }
         }
         MedicationSummary result = new MedicationSummary();
-        if (next == null) { result.text = en ? "No pending medication today" : "Sin medicación pendiente hoy"; return result; }
+        JSONObject previous = previousMedication(data, today);
+        if (next == null && previous == null) { result.text = en ? "No pending medication" : "Sin medicación pendiente"; return result; }
+        if (next == null) {
+            JSONObject schedule = object(previous, "schedule");
+            String type = medicationType(schedule.optString("medicationType"));
+            result.present = true;
+            result.icon = medicationIcon(type);
+            result.text = (en ? "Earlier pending · " : "Pendiente anterior · ") + previous.optString("day")
+                    + "\n" + schedule.optString("name") + " · " + previous.optString("time");
+            return result;
+        }
         String type = medicationType(next.optString("medicationType"));
         result.present = true;
         result.icon = medicationIcon(type);
         String occurrence = medicationContext(next, nextTime, en);
-        result.text = nextTime + " · " + (occurrence.isEmpty() ? medicationLabel(type, en) : occurrence) + "\n" + next.optString("name");
+        boolean overnight = java.time.Instant.ofEpochMilli(nextAt).atZone(ZoneId.systemDefault()).toLocalDate().isAfter(today);
+        result.text = nextTime + (overnight ? (en ? " tomorrow" : " mañana") : "") + " · " + (occurrence.isEmpty() ? medicationLabel(type, en) : occurrence)
+                + (previous == null ? "" : (en ? " · earlier pending" : " · anteriores pendientes")) + "\n" + next.optString("name");
+        return result;
+    }
+
+    private static long medicationOrder(JSONObject schedule, LocalDate day, String time) {
+        try {
+            JSONObject timing = object(schedule, "timing");
+            if ("wake-sleep".equals(schedule.optString("frequency")) && time.equals(timing.optString("sleepTime"))
+                    && time.compareTo(timing.optString("wakeTime")) <= 0) day = day.plusDays(1);
+            return day.atTime(LocalTime.parse(time)).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+        } catch (Exception ignored) { return Long.MAX_VALUE; }
+    }
+
+    /** Logical days stay pending after midnight. This only reads history; it never reschedules a dose. */
+    private static JSONObject previousMedication(JSONObject data, LocalDate today) {
+        JSONObject logs = object(data, "medicationLog"), result = null;
+        JSONArray records = list(data, "medication");
+        for (int i = 0; i < records.length(); i++) {
+            JSONObject record = records.optJSONObject(i);
+            if (record == null || inactive(record)) continue;
+            JSONArray schedules = list(record, "schedules");
+            LocalDate first = null, last = null;
+            for (int j = 0; j < schedules.length(); j++) try {
+                JSONObject schedule = schedules.optJSONObject(j);
+                if (schedule == null) continue;
+                LocalDate start = LocalDate.parse(schedule.optString("start"));
+                if (!start.isBefore(today)) continue;
+                LocalDate end = schedule.optString("end").isEmpty() ? today.minusDays(1) : LocalDate.parse(schedule.optString("end"));
+                if (!end.isBefore(today)) end = today.minusDays(1);
+                if (end.isBefore(start)) continue;
+                if (first == null || start.isBefore(first)) first = start;
+                if (last == null || end.isAfter(last)) last = end;
+            } catch (Exception ignored) { }
+            if (first == null || last == null) continue;
+            for (LocalDate date = last; !date.isBefore(first); date = date.minusDays(1)) {
+                String day = date.toString();
+                // A more recent pending record is already represented.
+                if (result != null && day.compareTo(result.optString("day")) < 0) break;
+                JSONObject active = null;
+                LocalDate previousEnd = null;
+                for (int j = 0; j < schedules.length(); j++) try {
+                    JSONObject schedule = schedules.optJSONObject(j);
+                    if (schedule == null) continue;
+                    String start = schedule.optString("start"), end = schedule.optString("end");
+                    if (!end.isEmpty() && end.compareTo(day) < 0) {
+                        LocalDate stopped = LocalDate.parse(end);
+                        if (previousEnd == null || stopped.isAfter(previousEnd)) previousEnd = stopped;
+                    }
+                    if (start.compareTo(day) > 0 || (!end.isEmpty() && end.compareTo(day) < 0)) continue;
+                    if (active == null || start.compareTo(active.optString("start")) >= 0) active = schedule;
+                } catch (Exception ignored) { }
+                if (active == null) {
+                    // Jump over gaps between treatments instead of walking every empty day.
+                    if (previousEnd == null) break;
+                    date = previousEnd.plusDays(1);
+                    continue;
+                }
+                JSONArray times = medicationTimes(active, date);
+                String pendingTime = "";
+                long pendingAt = Long.MAX_VALUE;
+                for (int j = 0; j < times.length(); j++) {
+                    String time = times.optString(j);
+                    if (time.matches("(?:[01]\\d|2[0-3]):[0-5]\\d")
+                            && "pending".equals(logs.optString(record.optString("id") + "|" + day + "|" + time, "pending"))
+                            && (pendingTime.isEmpty() || medicationOrder(active, date, time) < pendingAt)) {
+                        pendingTime = time;
+                        pendingAt = medicationOrder(active, date, time);
+                    }
+                }
+                if (!pendingTime.isEmpty()) {
+                    if (result == null || day.compareTo(result.optString("day")) > 0
+                            || day.equals(result.optString("day")) && pendingTime.compareTo(result.optString("time")) < 0) {
+                        result = new JSONObject();
+                        try { result.put("day", day); result.put("time", pendingTime); result.put("schedule", active); } catch (Exception ignored) { }
+                    }
+                    break;
+                }
+            }
+        }
         return result;
     }
 

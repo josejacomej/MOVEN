@@ -40,18 +40,18 @@
 }
 
 .planning-status.pending {
-  background: #fff3d6;
-  color: #855208;
+  background: var(--warning-soft);
+  color: var(--warning);
 }
 
 .planning-status.taken {
-  background: #ddf8ed;
-  color: #09644e;
+  background: var(--success-soft);
+  color: var(--success-ink);
 }
 
 .planning-status.omitted {
-  background: #f9e6ee;
-  color: #932956;
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .planning-hint {
@@ -60,9 +60,9 @@
   gap: 8px;
   margin: 0;
   padding: 10px 12px;
-  background: #e5f7f8;
-  border: 1px solid #cbecef;
-  color: #236368;
+  background: var(--primary-soft);
+  border: 1px solid var(--line);
+  color: var(--primary-dark);
   border-radius: 13px;
   font-size: .75rem;
   line-height: 1.45;
@@ -142,8 +142,8 @@
 }
 
 .planning-calendar {
-  --planning-calendar-text: #4936bd;
-  --planning-calendar-tint: #eeeaff;
+  --planning-calendar-text: var(--primary-dark);
+  --planning-calendar-tint: var(--primary-soft);
   padding: 10px;
 }
 
@@ -181,7 +181,7 @@
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  color: var(--ink, #17263b);
+  color: var(--text);
   min-height: 43px;
   min-width: 0;
   border-radius: 12px;
@@ -203,7 +203,7 @@
 }
 
 .planning-day[aria-current="date"] {
-  border-color: #8979df;
+  border-color: var(--primary);
 }
 
 .planning-day-marks {
@@ -214,18 +214,18 @@
 
 .planning-day-marks i {
   display: inline-block;
-  background-color: #674cdf;
+  background-color: var(--primary);
   width: 4px;
   height: 4px;
   border-radius: 50%;
 }
 
 .planning-day-marks .routine {
-  background-color: #bd5509;
+  background-color: var(--accent-amber-ink);
 }
 
 .planning-day-marks .reminder {
-  background-color: #c3336d;
+  background-color: var(--accent-rose-ink);
 }
 
 .planning-calendar-note {
@@ -266,3 +266,11 @@
     padding-inline: 7px;
   }
 }
+.event-alert-fields { min-width:0; margin:0; padding:14px; border:1px solid var(--line); border-radius:16px; }
+.event-alert-fields legend { padding:0 6px; font-size:14px; font-weight:700; }
+.event-alert-fields [data-event-alert-settings] { display:grid; gap:14px; }
+.event-alert-fields [data-event-alert-settings][hidden],.event-alert-fields [data-event-all-day-time][hidden] { display:none; }
+.event-alert-rows { display:grid; gap:12px; }
+.event-alert-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) 40px; gap:8px; align-items:end; }
+.event-alert-row .icon-btn { min-width:40px; }
+.event-alert-fields > .settings-hint { margin-top:12px; }

@@ -1,0 +1,92 @@
+MOVEN 0.5.0 — ACTUALIZACIÓN MANUAL DESDE 0.4.1
+
+1. En la app actual, exporta un respaldo JSON o Markdown completo y consérvalo
+   fuera del proyecto. Guarda tus cambios propios antes de reemplazar archivos.
+
+2. Detén la vista previa de VS Code con Ctrl+C. Extrae el ZIP.
+   Copia TODO el contenido de la carpeta archivos dentro de:
+   C:\Users\jose2\OneDrive\Documentos\MOVEN
+   Combina carpetas y reemplaza los archivos del mismo nombre.
+   Se incluyen archivos nuevos: no copies solo los que ya existían.
+   El ZIP es una actualización de código; necesita tu proyecto 0.4.1 existente.
+   Conserva .git, node_modules, package-lock.json, android/local.properties
+   y tus claves de firma. No se ha editado tu proyecto de OneDrive automáticamente.
+
+3. En la terminal PowerShell de VS Code, desde MOVEN, ejecuta una línea a la vez:
+   $env:Path = "C:\Program Files\nodejs;$env:Path"
+   npm.cmd install
+   npm.cmd test
+   .\iniciar.cmd Demo
+   No hay dependencias nuevas. npm actualiza la versión del paquete en el lockfile.
+
+4. Revisa la demostración antes de instalar:
+   - Las listas abren el detalle del registro. Editar y Eliminar aparecen dentro;
+     ya no hay un botón global en la esquina. Eliminar pide confirmación.
+   - Cambia una medicación a Al despertar y al dormir, por ejemplo 09:00 y 03:00.
+     El aviso de dormir pertenece a la jornada elegida y cae en la madrugada
+     siguiente. Confirma cuando realmente la tomes o apliques.
+   - En Medicación → Historial → Añadir una toma olvidada, elige la jornada.
+     Registra una fecha real del día siguiente y marca Hora aproximada si aplica.
+     Reabre el historial: deben mantenerse ambas fechas y el estado correcto.
+   - Los pendientes anteriores aparecen separados en Hoy y Medicación. Usa
+     Ver más pendientes para recorrerlos; confirma lo ocurrido o marca Omitida.
+     No generan tomas ni avisos compensatorios. Los intervalos por horas no se
+     reinician al confirmar una toma con retraso.
+   - Crea un evento sin hora y elige avisos 1 día antes y 0 días a las 09:00.
+     Puedes añadir otras anticipaciones en días, horas o minutos. En eventos con
+     hora se calculan desde la hora del evento. Cada evento admite hasta 10.
+   - Configuración → Notificaciones tiene un interruptor propio para Calendario.
+     Los eventos antiguos no reciben avisos nuevos automáticamente: edítalos
+     para elegirlos. Recordatorios y rutinas conservan su conexión con Calendario.
+   - Revisa Petróleo, Océano, Violeta y Atardecer en claro y oscuro, incluidos
+     estados, gráficos y el menú +. Solo el logo conserva su verde de marca.
+   - Exporta y restaura un respaldo completo en la demo. Conserva su bloque JSON
+     íntegro si usas Markdown. Los respaldos v3 y v4 siguen siendo compatibles.
+   Detén la vista previa con Ctrl+C antes del siguiente paso.
+
+5. Genera el APK:
+   .\iniciar.cmd Android
+   Este comando compila la web, sincroniza Android y genera el APK.
+   Resultado: builds\MOVEN-debug.apk
+   Instálalo encima de la versión actual con la misma firma, sin desinstalar.
+   Versión visible: 0.5.0. Código interno Android: 6.
+
+6. Prueba en tu teléfono:
+   - Activa los permisos y avisos del calendario. Configura un evento cercano
+     con un aviso en los próximos minutos y compruébalo con la app en segundo
+     plano; al tocar el aviso debe abrir el evento correspondiente.
+   - Cambia su hora y verifica que el aviso anterior no se conserve. Al eliminar
+     el evento se retiran sus avisos pendientes al sincronizar.
+   - Comprueba también recordatorios, medicación y el aviso para registrar el día.
+   - Revisa el diagnóstico: todos comparten la cuota de avisos pendientes.
+     Una frecuencia alta puede acortar la programación cubierta; abrir o usar
+     MOVEN la renueva. Los permisos y el ahorro de batería del teléfono influyen
+     en la entrega. La prueba web no verifica la recepción nativa.
+   - Revisa ambos widgets con otra paleta. El grande muestra si hay medicación
+     pendiente de jornadas anteriores y abre la app para registrarla.
+
+7. Cuando lo hayas probado, sube el código desde tu terminal:
+   git status
+   git add -A
+   git commit -m "MOVEN 0.5.0: medicación flexible, calendario y paletas completas"
+   git push origin main
+   Crea la release con tag v0.5.0 y adjunta el APK que probaste.
+   Puedes copiar el título y la descripción de NOTAS-RELEASE-v0.5.0.txt.
+
+RESPALDOS Y ACTUALIZACIÓN
+No necesitas importar para actualizar en el mismo teléfono: los datos locales
+se conservan instalando con la misma firma. La exportación es una copia adicional.
+Combinar conserva los ID actuales; Reemplazar restaura la versión del respaldo.
+Los datos nuevos de jornada, hora real, hora aproximada y avisos viajan en los
+respaldos JSON y Markdown. Restaura los respaldos nuevos con MOVEN 0.5 o posterior.
+Los registros antiguos sin hora real siguen indicando Hora real no registrada;
+no se inventan fechas. Las tarjetas antiguas conservan su deuda y se pueden
+completar sus campos de límite, corte y pago desde su detalle.
+
+COMPROBACIONES DE ESTA ENTREGA
+255 pruebas automáticas aprobadas; compilación web y sincronización Android
+completadas; revisión a 360 px de las ocho apariencias y de los flujos nuevos.
+Comprobados respaldos originales de v3 y v4, restauración de v5 y metadatos
+inválidos. Helpers Java de widgets comprobados con stubs y nueve casos de jornada.
+No se compiló un APK ni una IPA aquí: se deben generar y probar en el equipo y
+el teléfono correspondientes. El código iOS queda con versión 0.5.0/build 6.

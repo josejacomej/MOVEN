@@ -48,18 +48,18 @@
 }
 
 .day-sections .day-overdue {
-  background: #fceaeb;
-  color: #a34146;
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .day-sections .day-upcoming {
-  background: #e6efed;
-  color: #286458;
+  background: var(--primary-soft);
+  color: var(--primary-dark);
 }
 
 .day-sections .day-completed {
-  background: #ebf0e3;
-  color: #476340;
+  background: var(--success-soft);
+  color: var(--success-ink);
 }
 
 .day-sections .day-check {
@@ -69,22 +69,22 @@
   width: 46px;
   height: 46px;
   padding: 0;
-  border: 1px solid #d3dfdb;
+  border: 1px solid var(--line);
   border-radius: 13px;
-  background: #f4f8f6;
-  color: #285a50;
+  background: var(--surface-soft);
+  color: var(--primary-dark);
 }
 
 .day-sections .day-checked {
-  border-color: #23594e;
-  background: #23594e;
-  color: #fff;
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--palette-on-primary);
 }
 
 .day-unchecked {
   width: 17px;
   height: 17px;
-  border: 1.5px solid #6b8a7f;
+  border: 1.5px solid var(--muted);
   border-radius: 50%;
 }
 
@@ -132,7 +132,7 @@
   gap: 2px;
   margin: 14px 0 0;
   padding: 12px 0 0;
-  border-top: 1px solid #e5ebe7;
+  border-top: 1px solid var(--line);
   list-style: none;
 }
 
@@ -144,7 +144,7 @@
 }
 
 .day-mark-label {
-  color: #5d6c65;
+  color: var(--muted);
   font-size: 0.72rem;
   text-transform: capitalize;
 }
@@ -154,29 +154,29 @@
   place-items: center;
   width: 27px;
   height: 27px;
-  border: 1px solid #e3ebe7;
+  border: 1px solid var(--line);
   border-radius: 50%;
-  background: #f3f6f4;
-  color: #21584c;
+  background: var(--surface-soft);
+  color: var(--primary-dark);
 }
 
 .day-mark-dot > span {
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: #84968d;
+  background: var(--subtle);
 }
 
 .day-mark-done {
-  border-color: #dcece5;
-  background: #e5f0e9;
+  border-color: var(--primary-soft);
+  background: var(--success-soft);
 }
 
 .day-mark-today .day-mark-label {
-  color: #23594e;
+  color: var(--primary);
   font-weight: 700;
 }
 
 .day-mark-today .day-mark-dot {
-  border-color: #a3bfb4;
+  border-color: var(--primary);
 }
