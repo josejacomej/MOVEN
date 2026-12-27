@@ -3,6 +3,7 @@ import { habitStatus, incrementHabit } from './habit-progress.js';
 import { renderProgress } from './progress.js';
 import { renderRecommendations } from './recommendations.js';
 import { medicationEstimatedLabel } from './medication-history.js';
+import { creditPayments } from './credit-payments.js';
 
 export function renderFitCard(app, mode = 'today') {
   return renderRecommendations(app,mode);
@@ -55,10 +56,15 @@ export function renderHome(app) {
     fit: fit ? `<section class="today-section">${heading(t('Vida Fit','Fit Life'))}${fit}</section>` : '',
     completed: completed.length ? `<section class="today-section completed-habits">${heading(t('Hábitos completados','Completed habits'))}<div class="card attention-list">${completed.map(item=>{const status=habitStatus(item,app.today);return row({title:item.title,detail:`${quantity(status.value)} / ${quantity(status.target)} ${status.unit} · ${t('Completado hoy','Completed today')}`,color:'mint',glyph:'habit',route:'habits',action:'toggle-habit',id:item.id,checked:true,actionLabel:`${t('Desmarcar hábito','Uncheck habit')}: ${item.title}`});}).join('')}</div></section>` : '',
   };
+  const upcomingEnd = new Date(`${app.today}T12:00:00Z`);
+  upcomingEnd.setUTCDate(upcomingEnd.getUTCDate() + 30);
+  const tomorrow = new Date(`${app.today}T12:00:00Z`); tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
+  const payments = creditPayments(app.state, { from: app.today, to: upcomingEnd.toISOString().slice(0, 10) }).slice(0, 3);
+  if (payments.length) sections.money += `<section class="today-section">${heading(t('Pilas con tus tarjetas','Upcoming card payments'))}<div class="list-card">${payments.map(payment => `<button type="button" class="list-row" ${nav('record-detail',{collection:'accounts',id:payment.accountId})}><span class="leading mint">${icon('wallet',20)}</span><span class="row-copy"><strong class="row-title">${esc(payment.name)}</strong><span class="row-meta">${esc([payment.date===app.today?t('Hoy','Today'):payment.date===tomorrow.toISOString().slice(0,10)?t('Mañana','Tomorrow'):app.date(payment.date),t('Fecha de pago','Payment date')].join(' · '))}</span></span>${icon('chevron-right',16)}</button>`).join('')}</div><p class="finance-hint">${t('Revisa el monto a pagar con tu banco. La deuda total no es necesariamente el pago exigible.','Check the amount due with your bank. Total debt is not necessarily the payment due.')}</p></section>`;
   if(previousMedication)sections.attention+=previousMedication;
   const body = app.settings.homeOrder.filter(id=>!app.settings.hiddenHomeSections.includes(id)&&sections[id]).map(id=>`<div class="home-block" data-home-id="${id}">${sections[id]}</div>`).join('');
   const day = new Intl.DateTimeFormat(app.locale,{weekday:'long',day:'numeric',month:'long'}).format(new Date(`${app.today}T12:00:00`));
-  return `<div class="page today-page"><header class="today-heading"><p class="eyebrow today-date">${esc(day)}</p><div class="today-title"><h1>${t('Hoy','Today')}</h1><span class="attention-pill"><span></span>${count?`${count} ${count===1?t('pendiente','pending task'):t('pendientes','pending tasks')}`:previousDoses.length?t('Revisa anteriores','Review earlier days'):t('Al día','Up to date')}</span></div></header><div class="home-layout">${body || empty('grid',t('Tu inicio está vacío','Your home screen is empty'),t('Activa los bloques que quieres ver en Configuración.','Enable the blocks you want to see in Settings.'),`<button type="button" class="btn btn-secondary" ${nav('home-settings')}>${t('Personalizar Hoy','Customize Today')}</button>`)}</div></div>`;
+  return `<div class="page today-page"><header class="today-heading"><p class="eyebrow today-date">${esc(day)}</p><div class="today-title"><h1>${t('Hoy','Today')}</h1><span class="attention-pill"><span></span>${count?`${count} ${count===1?t('pendiente','pending task'):t('pendientes','pending tasks')}`:previousDoses.length?t('Revisa anteriores','Review earlier days'):t('Al día','Up to date')}</span></div></header><button type="button" class="catch-banner" data-action="catch-up">${icon('history',22)}<span><strong>${t('¿Ponemos tus registros al día?','Catch up on your records?')}</strong><small>${t('De una: revisa días anteriores o trae un archivo.','Review earlier days or bring a file.')}</small></span>${icon('chevron-right',18)}</button><div class="home-layout">${body || empty('grid',t('Tu inicio está vacío','Your home screen is empty'),t('Activa los bloques que quieres ver en Configuración.','Enable the blocks you want to see in Settings.'),`<button type="button" class="btn btn-secondary" ${nav('home-settings')}>${t('Personalizar Hoy','Customize Today')}</button>`)}</div></div>`;
 }
 
 export function registerHomeActions(app) {

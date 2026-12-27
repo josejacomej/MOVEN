@@ -121,7 +121,7 @@ test('toggle compatible completa o desmarca y los insights cuentan avances parci
   assert.equal(habitStatus(habit, today).value, 0);
   assert.equal(h.messages.at(-1), 'Hábito desmarcado');
   h.submit('habit-progress', { id: habit.id, value: '1,5' });
-  assert.equal(habitStatus(habit, today).percent, 75);
+  assert.equal(habitStatus(h.app.state.habits[0], today).percent, 75);
 });
 
 test('cada fecha de medicación usa el tipo, nombre y horario efectivos sin alterar el historial', () => {

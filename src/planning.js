@@ -3,6 +3,7 @@ import { MEDICATION_FREQUENCIES, MEDICATION_MEALS, createMedicationTiming, ancho
 import { medicationScheduleForDay, medicationDosesForDay, applyMedicationSchedule, changeMedicationDoseStatus, timingForMedicationEdit, previousPendingMedicationDoses, medicationEstimatedLabel } from './medication-history.js';
 import { registerMedicationHistoryEditor } from './medication-dose-ui.js';
 import { MAX_EVENT_ALERTS, createEventAlerts, normalizeEventAlerts } from './calendar-alerts.js';
+import { creditPayments } from './credit-payments.js';
 
 const doseKey = (id, date, time) => [id, date, time].join('|');
 const midnight = (date) => new Date(`${date}T00:00:00Z`);
@@ -402,13 +403,19 @@ export function registerPlanning(app) {
         route: session ? 'session-detail' : 'session-new', params: { id: session?.id ?? entry.id },
       };
     });
-    return sortCalendarEntries([...chosenEvents, ...chosenReminders, ...chosenRoutines], settings().calendarSort, app.locale ?? 'es-EC');
+    const chosenPayments = creditPayments(app.state, { from: day, to: day }).map(payment => ({
+      id: payment.id, title: payment.name, time: '', date: day,
+      detail: t('Fecha de pago de tarjeta','Card payment date'), kind: 'credit', route: 'record-detail',
+      params: { collection: 'accounts', id: payment.accountId },
+    }));
+    return sortCalendarEntries([...chosenEvents, ...chosenReminders, ...chosenRoutines, ...chosenPayments], settings().calendarSort, app.locale ?? 'es-EC');
   };
 
   const calendarStyle = {
     event: { icon: 'calendar', tint: 'indigo' },
     reminder: { icon: 'bell', tint: 'rose' },
     routine: { icon: 'dumbbell', tint: 'orange' },
+    credit: { icon: 'wallet', tint: 'mint' },
   };
 
   function eventRow(entry, view) {

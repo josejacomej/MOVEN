@@ -1,12 +1,21 @@
 export const HOME_SECTIONS = ['attention', 'money', 'progress', 'gym', 'nutrition', 'agenda', 'fit', 'completed'];
 export const CURRENCIES = ['USD', 'EUR', 'COP', 'MXN', 'PEN', 'ARS', 'GBP'];
 export const PALETTES = ['teal', 'ocean', 'violet', 'sunset'];
+export const MODULE_VIEW_MODULES = ['money', 'gym', 'nutrition', 'habits', 'medication', 'reminders', 'calendar', 'notes', 'fit'];
+
+export function normalizeModuleViews(value) {
+  const source=value&&typeof value==='object'&&!Array.isArray(value)?value:{};
+  return Object.fromEntries(MODULE_VIEW_MODULES.map(module=>{
+    const entry=source[module]&&typeof source[module]==='object'&&!Array.isArray(source[module])?source[module]:{};
+    return [module,{density:entry.density==='compact'?'compact':'comfortable',showSummary:typeof entry.showSummary==='boolean'?entry.showSummary:true}];
+  }));
+}
 
 export function defaultSettings() {
   return {
     theme: 'system', palette: 'teal', tourCompleted: false, language: 'es', currency: 'USD', weekStartsOn: 1, monthStartsOn: 1,
-    calendarView: 'month', calendarSort: 'time', homeOrder: [...HOME_SECTIONS], hiddenHomeSections: [],
-    notifications: { enabled: false, reminders: true, medication: true, calendar: true, capture: false, captureTime: '20:00', captureMode: 'daily', captureEveryHours: 2, captureStart: '08:00', captureEnd: '22:00', exactEnabled: false },
+    calendarView: 'month', calendarSort: 'time', homeOrder: [...HOME_SECTIONS], hiddenHomeSections: [], moduleViews: normalizeModuleViews(),
+    notifications: { enabled: false, reminders: true, medication: true, calendar: true, credit: true, capture: false, captureTime: '20:00', captureMode: 'daily', captureEveryHours: 2, captureStart: '08:00', captureEnd: '22:00', exactEnabled: false },
     widget: { showBalance: true, showHabits: true, showReminder: true, showMedication: true, showActivity: true },
   };
 }
@@ -33,9 +42,10 @@ export function normalizeSettings(value) {
     calendarView: choice('calendarView', ['month', 'week', 'agenda']), calendarSort: choice('calendarSort', ['time', 'type', 'title']),
     homeOrder: [...order, ...HOME_SECTIONS.filter(id => !order.includes(id))],
     hiddenHomeSections: Array.isArray(source.hiddenHomeSections) ? [...new Set(source.hiddenHomeSections.filter(id => HOME_SECTIONS.includes(id)))] : [],
+    moduleViews: normalizeModuleViews(source.moduleViews),
     notifications: {
       enabled: bool(notifications, 'enabled', false), reminders: bool(notifications, 'reminders', true),
-      medication: bool(notifications, 'medication', true), calendar: bool(notifications, 'calendar', true), capture: bool(notifications, 'capture', false),
+      medication: bool(notifications, 'medication', true), calendar: bool(notifications, 'calendar', true), credit: bool(notifications, 'credit', true), capture: bool(notifications, 'capture', false),
       captureTime: validTime(notifications.captureTime) ? notifications.captureTime : base.notifications.captureTime,
       captureMode: ['daily', 'interval'].includes(notifications.captureMode) ? notifications.captureMode : 'daily',
       captureEveryHours: Number.isInteger(notifications.captureEveryHours) && notifications.captureEveryHours >= 1 && notifications.captureEveryHours <= 12 ? notifications.captureEveryHours : 2,

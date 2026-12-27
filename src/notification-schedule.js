@@ -1,6 +1,7 @@
 import { normalizeMedicationType, medicationPresentation } from './medication-types.js';
 import { medicationOccurrencesForDay } from './medication-schedule.js';
 import { calendarEventAlerts, eventAlertSignature } from './calendar-alerts.js';
+import { creditPayments } from './credit-payments.js';
 
 // Local wall-clock dates deliberately avoid UTC day boundaries.
 export const NOTIFICATION_OWNER = 'moven-v1';
@@ -95,6 +96,22 @@ export function buildNotificationPlan(state, settings, now = new Date(), options
         'calendar', {recordId:record.id,eventDate:record.date,offsetMinutes:alert.offsetMinutes,eventSignature:eventAlertSignature(record)}, 'ic_stat_moven', alert.at);
     }
   }
+  const lastDue = new Date(end); lastDue.setDate(lastDue.getDate() + 1);
+  if (preferences.credit !== false) for (const payment of creditPayments(state, { from: dayISO(now), to: dayISO(lastDue) })) {
+      const dueDate = payment.date;
+      for (const leadDays of [1, 0]) {
+        const date = new Date(`${dueDate}T12:00:00`);
+        date.setDate(date.getDate() - leadDays);
+        const day = dayISO(date);
+        if (day >= until) continue;
+        const prefix = leadDays ? (en ? 'Tomorrow' : 'Mañana') : (en ? 'Today' : 'Hoy');
+        add('credit', `${payment.accountId}|${dueDate}|${leadDays}`, day, '09:00',
+          `${en ? 'Card payment' : 'Pilas: pago de tarjeta'} · ${payment.name}`,
+          en ? `${prefix} is your payment date (${dueDate}). Review the amount due with your bank and record the payment in MOVEN.`
+            : `${prefix} es tu fecha de pago (${dueDate}). Revisa el monto con tu banco y registra el pago en MOVEN.`,
+          'money', { recordId: payment.accountId, dueDate, leadDays, creditSignature: payment.signature });
+      }
+  }
   // Yesterday's logical bedtime may be estimated after midnight today.
   for (let offset = horizonDays > 0 ? -1 : 0; offset < horizonDays; offset++) {
     const day = dayISO(new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset, 12));
@@ -113,8 +130,8 @@ export function buildNotificationPlan(state, settings, now = new Date(), options
           'medication', { recordId: record.id, medicationType }, `ic_medication_${medicationType}`, at);
       }
     }
-    if (offset >= 0 && preferences.capture) for (const time of captureNotificationTimes(preferences)) add('capture', `capture|${day}|${time}`, day, time, en ? 'Record your day' : 'Registra tu día',
-      en ? 'Take a moment to save a transaction, habit or note.' : 'Tómate un momento para guardar un movimiento, hábito o nota.', 'capture');
+    if (offset >= 0 && preferences.capture) for (const time of captureNotificationTimes(preferences)) add('capture', `capture|${day}|${time}`, day, time, en ? 'Record your day' : 'Pilas, registra tu día',
+      en ? 'Take a moment to save a transaction, habit or note.' : '¿Tienes algo por anotar, ñaño? Guarda un movimiento, hábito o nota cuando puedas.', 'capture');
   }
   candidates.sort((a, b) => a.schedule.at - b.schedule.at || a.extra.key.localeCompare(b.extra.key));
   const used = new Set();
@@ -138,6 +155,10 @@ export function shouldDismissDelivered(notification, state, settings) {
   if (kind === 'calendar') {
     const record=(state.calendarEvents??[]).find(record=>record.id===recordId);
     return inactive(record) || !calendarEventAlerts(record).some(alert=>alert.offsetMinutes===notification.extra.offsetMinutes) || eventAlertSignature(record)!==notification.extra.eventSignature;
+  }
+  if (kind === 'credit') {
+    const dueDate = notification.extra.dueDate;
+    return !creditPayments(state, { from: dueDate, to: dueDate }).some(payment => payment.accountId === recordId && payment.signature === notification.extra.creditSignature);
   }
   if (kind === 'medication') {
     const record=(state.medication ?? []).find(record => record.id === recordId);

@@ -71,3 +71,51 @@
   font-size: 0.7em;
   font-weight: 550;
 }
+
+.lm-exercise-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px;
+}
+
+.lm-exercise-filters .field,
+.lm-exercise-filters input,
+.lm-exercise-filters select {
+  min-width: 0;
+  width: 100%;
+}
+
+.lm-exercise-search,
+.lm-exercise-filter-actions,
+.lm-exercise-filter-note {
+  grid-column: 1 / -1;
+}
+
+.lm-exercise-filter-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lm-exercise-filter-actions .btn {
+  flex: 1;
+  min-height: 44px;
+}
+
+.lm-exercise-result-count {
+  margin: 0;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.lm-v03-exercise .lm-exercise-pattern {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+@media (max-width: 380px) {
+  .lm-exercise-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

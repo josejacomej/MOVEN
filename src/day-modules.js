@@ -219,11 +219,12 @@ export function registerDayModules(app) {
       const daily = habitStatus(habit, date);
       const today = date === app.today;
       const weekday = today ? t('Hoy', 'Today') : new Intl.DateTimeFormat(app.locale ?? 'es-EC', { weekday: 'short', timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`)).replace('.', '');
-      const dateStatus = `${app.date(date)}, ${number(daily.value)} / ${number(daily.target)} ${daily.unit}, ${Math.round(daily.percent)}%`;
+      const known=Object.hasOwn(habit.logs??{},date)||habit.history.includes(date);
+      const dateStatus = known?`${app.date(date)}, ${number(daily.value)} / ${number(daily.target)} ${daily.unit}, ${Math.round(daily.percent)}%`:`${app.date(date)}, ${t('Sin registro','No record')}`;
 
       return `<li class="day-mark ${today ? 'day-mark-today' : ''}" aria-label="${esc(dateStatus)}">
         <span class="day-mark-label" aria-hidden="true">${weekday}</span>
-        <span class="habit-day-ring ${daily.completed ? 'is-complete' : ''}" style="--habit-percent:${daily.percent}%" aria-hidden="true">${daily.completed ? icon('check', 14) : `${Math.round(daily.percent)}<small>%</small>`}</span>
+        <span class="habit-day-ring ${daily.completed ? 'is-complete' : ''}" style="--habit-percent:${daily.percent}%" aria-hidden="true">${!known?'—':daily.completed ? icon('check', 14) : `${Math.round(daily.percent)}<small>%</small>`}</span>
       </li>`;
     }).join('');
 
@@ -358,16 +359,31 @@ export function registerDayModules(app) {
     app.save(!before.completed && after.completed ? t('Objetivo alcanzado. ¡Buen avance!', 'Goal reached. Great progress!') : t('Avance guardado', 'Progress saved'));
   });
 
-  app.form('habit-progress', (data) => {
-    const habit = app.state.habits.find((item) => item.id === data.get('id'));
+  const pastDay=day=>/^\d{4}-\d{2}-\d{2}$/.test(day??'')&&Number.isFinite(Date.parse(`${day}T12:00:00Z`))&&new Date(`${day}T12:00:00Z`).toISOString().slice(0,10)===day&&day<=app.today;
+  app.register('habit-history',({id,day=app.today}={})=>{
+    const selected=pastDay(day)?day:app.today,habit=app.state.habits.find(h=>h.id===id)??app.state.habits[0];
+    const entry=habit?.logs?.[selected];
+    return app.page({title:t('Avance de otro día','Progress from another day'),back:true,body:habit?`<div class="catch-stack"><form class="card catch-card" data-form="habit-history-pick"><label class="field"><span>${t('Hábito','Habit')}</span><select name="id">${app.state.habits.map(h=>`<option value="${esc(h.id)}" ${h.id===habit.id?'selected':''}>${esc(h.title)}</option>`).join('')}</select></label><label class="field"><span>${t('Fecha','Date')}</span><input name="day" type="date" required max="${app.today}" value="${selected}"></label><button class="btn btn-secondary" type="submit">${t('Revisar este día','Review this day')}</button></form><form class="card catch-card" data-form="habit-progress"><h2>${esc(habit.title)} · ${esc(app.date(selected))}</h2><p>${t('Anota el total del día. No se suma al valor anterior. Una fecha vacía significa sin registro.','Enter the daily total. It replaces the previous value; it is not added. An empty date means unrecorded.')}</p><input type="hidden" name="id" value="${esc(habit.id)}"><input type="hidden" name="day" value="${selected}"><label class="field"><span>${t('Cantidad registrada','Recorded amount')}</span><input name="value" type="number" min="0" step="any" required value="${entry?.value??''}"></label><label class="field"><span>${t('Objetivo de ese día','Goal for that day')}</span><input name="target" type="number" min="0.000001" step="any" required ${entry?'readonly':''} value="${entry?.target??(selected===app.today?habit.target:'')}"></label><label class="field"><span>${t('Unidad de ese día','Unit for that day')}</span><input name="unit" maxlength="24" required ${entry?'readonly':''} value="${esc(entry?.unit??(selected===app.today?habit.unit:''))}"></label><div class="form-actions"><button class="btn btn-secondary" type="button" data-action="back">${t('Cancelar','Cancel')}</button><button class="btn btn-primary" type="submit">${t('Guardar avance','Save progress')}</button></div></form></div>`:app.empty('habit',t('Primero crea un hábito','Create a habit first'),t('Luego podrás completar días anteriores.','Then you can fill in earlier days.'),`<button class="btn btn-primary" type="button" ${nav('habit-new')}>${t('Nuevo hábito','New habit')}</button>`)});
+  });
+  app.form('habit-history-pick',data=>{if(pastDay(data.get('day')))app.go('habit-history',{id:data.get('id'),day:data.get('day')},{replace:true});});
+  app.form('habit-progress', async (data) => {
+    const next=structuredClone(app.state);
+    const habit = next.habits.find((item) => item.id === data.get('id'));
+    const day=data.get('day')??app.today;
+    if(!pastDay(day)){app.toast(t('Elige una fecha válida hasta hoy.','Choose a valid date up to today.'));return;}
     const raw = String(data.get('value') ?? '').trim().replace(',', '.');
     const value = Number(raw);
     if (!habit) return;
     if (!raw || !Number.isFinite(value) || value < 0) { app.toast(t('Escribe una cantidad válida desde 0.', 'Enter a valid amount from 0.')); return; }
-    const before = habitStatus(habit, app.today);
-    const after = setHabitProgress(habit, app.today, value);
-    app.render();
-    app.save(!before.completed && after.completed ? t('Objetivo alcanzado. ¡Buen avance!', 'Goal reached. Great progress!') : t('Avance guardado', 'Progress saved'));
+    if(day<app.today&&!habit.logs?.[day]){
+      const target=Number(data.get('target')),unit=String(data.get('unit')??'').trim();
+      if(!Number.isFinite(target)||target<=0||!unit){app.toast(t('Indica el objetivo y la unidad que tenías ese día.','Enter the goal and unit you used that day.'));return;}
+      habit.logs??={};habit.logs[day]={value:0,target,unit};
+    }
+    const before = habitStatus(habit, day);
+    const after = setHabitProgress(habit, day, value);
+    const message=!before.completed&&after.completed?t('Objetivo alcanzado. ¡Buen avance!','Goal reached. Great progress!'):t('Avance guardado','Progress saved');
+    if(app.commitState){if(!await app.commitState(next,message))return;}else{app.state=next;app.save(message);app.render();}
   });
 
   app.action('toggle-habit', ({ id }) => {

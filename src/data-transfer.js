@@ -4,6 +4,7 @@ import { EXERCISE_PATTERNS } from './exercise-visuals.js';
 import { medicationTypes } from './medication-types.js';
 import { validateMedicationTiming, medicationOccurrencesForDay, medicationIntervalHours } from './medication-schedule.js';
 import { missingCreditDetails } from './finance-ledger.js';
+import { MODULE_VIEW_MODULES } from './preferences.js';
 
 export const BACKUP_SCHEMA_VERSION = 2;
 export const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
@@ -150,6 +151,14 @@ function validateSettings(settings) {
     weekStartsOn: [0, 1, 6], calendarView: ['month', 'week', 'agenda'], calendarSort: ['time', 'type', 'title'],
   };
   for (const [key, values] of Object.entries(options)) if (Object.hasOwn(settings, key)) choice(settings[key], values, `settings.${key}`);
+  if (Object.hasOwn(settings, 'moduleViews')) {
+    if (!object(settings.moduleViews)) fail('structure', 'settings.moduleViews');
+    for (const [module, view] of Object.entries(settings.moduleViews)) {
+      if (!MODULE_VIEW_MODULES.includes(module) || !object(view)) fail('value', `settings.moduleViews.${module}`);
+      if (Object.hasOwn(view, 'density')) choice(view.density, ['comfortable', 'compact'], `settings.moduleViews.${module}.density`);
+      if (Object.hasOwn(view, 'showSummary')) boolean(view.showSummary, `settings.moduleViews.${module}.showSummary`);
+    }
+  }
   if (Object.hasOwn(settings, 'tourCompleted')) boolean(settings.tourCompleted, 'settings.tourCompleted');
   if (Object.hasOwn(settings, 'monthStartsOn')) number(settings.monthStartsOn, 'settings.monthStartsOn', true, 1, 31);
   for (const key of ['homeOrder', 'hiddenHomeSections']) if (Object.hasOwn(settings, key)) {
@@ -159,7 +168,7 @@ function validateSettings(settings) {
   }
   for (const key of ['notifications', 'widget']) if (Object.hasOwn(settings, key)) {
     if (!object(settings[key])) fail('structure', `settings.${key}`);
-    const booleans = key === 'widget' ? ['showBalance', 'showHabits', 'showReminder', 'showMedication', 'showActivity'] : ['enabled', 'reminders', 'medication', 'calendar', 'capture', 'exactEnabled'];
+    const booleans = key === 'widget' ? ['showBalance', 'showHabits', 'showReminder', 'showMedication', 'showActivity'] : ['enabled', 'reminders', 'medication', 'calendar', 'credit', 'capture', 'exactEnabled'];
     for (const field of booleans) if (Object.hasOwn(settings[key], field)) boolean(settings[key][field], `settings.${key}.${field}`);
     if (key === 'notifications') {
       const notification = settings[key];
@@ -255,6 +264,10 @@ export function validateBackupState(input) {
     const p = `customExercises.${i}`;
     if (exerciseIds.has(r.id)) fail('id', `${p}.id`);
     exerciseIds.add(r.id); text(r.name, `${p}.name`, true); text(r.muscle, `${p}.muscle`, true); choice(r.pattern, EXERCISE_PATTERNS, `${p}.pattern`);
+    for (const field of ['equipment', 'equipmentEn']) if (Object.hasOwn(r, field)) {
+      text(r[field], `${p}.${field}`);
+      if (r[field].length > 60) fail('value', `${p}.${field}`);
+    }
   }
   function exerciseReference(exercise, path) {
     if (!Object.hasOwn(exercise, 'exerciseId')) return;
@@ -518,6 +531,7 @@ export function registerDataTransfer(app) {
     : t('No se pudo completar la operación. Tus datos actuales se conservan.', 'The operation could not be completed. Your current data is preserved.');
   const button = (action, title, primary = false, disabled = false) => `<button type="button" class="btn ${primary ? 'btn-primary' : 'btn-secondary'}" data-action="${action}"${disabled ? ' disabled' : ''}>${esc(title)}</button>`;
   const repaint = () => app.render();
+  app.refreshImportBackup = async () => { hasUndo = !!(await app.hasImportBackup?.()); };
   app.hasImportBackup?.().then(value => { hasUndo = !!value; repaint(); }).catch(() => {});
 
   function previewHTML() {
@@ -540,7 +554,7 @@ export function registerDataTransfer(app) {
   app.register('data-transfer', () => app.page({
     title: t('Respaldo y datos', 'Backup and data'), back: true,
     subtitle: t('Guarda una copia completa o recupera tus registros.', 'Save a complete copy or restore your records.'),
-    body: `<div class="dt-layout"><section class="card dt-panel"><span class="leading mint">${icon('copy', 23)}</span><h2>${esc(t('Exportar respaldo completo', 'Export a complete backup'))}</h2><p>${esc(t('Incluye todos los módulos, ajustes, ID, fechas e historiales. El Markdown se puede leer y también volver a importar.', 'Includes every module, setting, ID, date, and history entry. Markdown is readable and can also be imported.'))}</p><div class="dt-buttons">${button('export-json', t('Exportar JSON', 'Export JSON'), true, busy)}${button('export-md', t('Exportar Markdown', 'Export Markdown'), false, busy)}</div></section>
+    body: `<div class="dt-layout"><section class="card dt-panel"><h2>${esc(t('Añadir registros sin reemplazar datos','Add records without replacing data'))}</h2><p>${esc(t('CSV o Markdown por módulo, con revisión de coincidencias. Los respaldos completos se restauran aparte.','CSV or Markdown per module with duplicate review. Full backups are restored separately.'))}</p><button type="button" class="btn btn-secondary" data-action="catch-up">${esc(t('Ponerme al día e importar','Catch up and import'))}</button></section><section class="card dt-panel"><span class="leading mint">${icon('copy', 23)}</span><h2>${esc(t('Exportar respaldo completo', 'Export a complete backup'))}</h2><p>${esc(t('Incluye todos los módulos, ajustes, ID, fechas e historiales. El Markdown se puede leer y también volver a importar.', 'Includes every module, setting, ID, date, and history entry. Markdown is readable and can also be imported.'))}</p><div class="dt-buttons">${button('export-json', t('Exportar JSON', 'Export JSON'), true, busy)}${button('export-md', t('Exportar Markdown', 'Export Markdown'), false, busy)}</div></section>
       <section class="card dt-panel"><span class="leading mint">${icon('history', 23)}</span><h2>${esc(t('Importar un respaldo', 'Import a backup'))}</h2><p id="dt-file-help">${esc(t('Selecciona un archivo JSON o Markdown exportado por MOVEN, hasta 10 MB. Revisar el archivo no cambia tus datos.', 'Select a JSON or Markdown file exported by MOVEN, up to 10 MB. Reviewing the file does not change your data.'))}</p>
         <label class="field"><span>${esc(t('Archivo de respaldo', 'Backup file'))}</span><input id="dt-import-file" type="file" accept=".json,.md,.markdown,application/json,text/plain,text/markdown" aria-describedby="dt-file-help"${busy ? ' disabled' : ''}></label>
         ${filename ? `<p class="dt-filename">${esc(t('Seleccionado', 'Selected'))}: ${esc(filename)}</p>` : ''}

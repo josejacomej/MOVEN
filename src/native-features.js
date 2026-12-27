@@ -146,6 +146,8 @@ export function registerNativeFeatures(app) {
         navigate('record-detail', { collection: 'calendarEvents', id: extra.recordId });
       } else if (extra.kind === 'reminders' && app.state.reminders?.some(record => record.id === extra.recordId)) {
         navigate('record-detail', { collection: 'reminders', id: extra.recordId });
+      } else if (extra.kind === 'credit' && app.state.accounts?.some(record => record.id === extra.recordId)) {
+        navigate('record-detail', { collection: 'accounts', id: extra.recordId });
       } else navigate(extra.route);
     });
     LocalNotifications.addListener('localNotificationReceived', notification => {

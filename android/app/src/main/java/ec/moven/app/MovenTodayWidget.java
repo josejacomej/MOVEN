@@ -119,7 +119,7 @@ public class MovenTodayWidget extends AppWidgetProvider {
             views.setTextViewText(R.id.widget_habits, habits.text.replace('\n', ' '));
         }
         views.setContentDescription(R.id.widget_habit_progress, Math.round(habits.percent) + "% " + (en ? "daily habit progress" : "de avance diario en hábitos"));
-        views.setTextViewText(R.id.widget_encouragement, habits.percent >= 100 ? (en ? "Today's habits complete. Well done!" : "Hábitos de hoy completos. ¡Bien hecho!") : habits.percent >= 50 ? (en ? "You're more than halfway there" : "Ya has recorrido la mitad del camino") : habits.percent > 0 ? (en ? "Every step counts. Keep moving." : "Cada avance cuenta. Sigue en movimiento.") : (en ? "A small step to start your day" : "Un pequeño paso para empezar tu día"));
+        views.setTextViewText(R.id.widget_encouragement, habits.percent >= 100 ? (en ? "Today's habits complete. Well done!" : "¡De una, hábitos de hoy completos!") : habits.percent >= 50 ? (en ? "You're more than halfway there" : "Vas por más de la mitad, ñaño") : habits.percent > 0 ? (en ? "Every step counts. Keep moving." : "Cada avance cuenta. Sigue a tu ritmo.") : (en ? "A small step to start your day" : "Un pasito para empezar tu día"));
         views.setTextViewText(R.id.widget_reminder, reminder(data, en, locale));
         MedicationSummary medication = medication(data, today, en);
         views.setTextViewText(R.id.widget_medication, medication.text);

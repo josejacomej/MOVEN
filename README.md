@@ -1,4 +1,8 @@
-# MOVEN 0.5.0
+# MOVEN 0.6.0
+
+Ponerme al día por módulo, CSV/Markdown con revisión por registro y sin sobrescritura, pagos de tarjeta en Hoy/Calendario y avisos opcionales, recetas ecuatorianas orientativas, 32 ejercicios con filtros por músculo/equipo y voz quiteña. Cada módulo tiene resumen propio y vista cómoda/compacta configurable. Instrucciones de actualización: ACTUALIZAR-v0.6.0.md.
+
+## Historial 0.5.0
 
 App personal para organizar dinero, gym, nutrición, hábitos, medicación, notas, recordatorios y calendario. Código editable en VS Code con Vite y Capacitor. Esta entrega se aplica manualmente; no modifica por sí sola tu proyecto de OneDrive.
 

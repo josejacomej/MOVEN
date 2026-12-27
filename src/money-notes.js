@@ -250,12 +250,13 @@ export function registerMoneyNotes(app) {
     return null;
   }
 
-  function movementForm({ id, month = currentMonth(), currency: currencyParam } = {}) {
+  function movementForm({ id, day, month = currentMonth(), currency: currencyParam } = {}) {
     ensureFinanceState(app.state);
     const existing = app.state.movements.find((movement) => movement.id === id);
     if (id && !existing) return missingRecord(t('Movimiento', 'Transaction'), 'money');
     const currency = existing ? recordCurrency(existing) : normalizeCurrency(currencyParam, selectedCurrency());
-    const defaultDate = month === currentMonth() ? app.today : financialPeriodForMonth(month, settings().monthStartsOn).start;
+    const chosen = /^\d{4}-\d{2}-\d{2}$/.test(day ?? '') && Number.isFinite(Date.parse(day+'T12:00:00Z')) && new Date(day+'T12:00:00Z').toISOString().slice(0,10)===day && day<=app.today;
+    const defaultDate = chosen ? day : month === currentMonth() ? app.today : financialPeriodForMonth(month, settings().monthStartsOn).start;
     const { type, cents, category, date, memo } = existing || { type: 'expense', cents: 0, category: '', date: defaultDate, memo: '' };
     const account = app.state.accounts.find((item) => item.id === existing?.accountId) ?? app.state.accounts.find((item) => !item.archived && item.currency === currency) ?? app.state.accounts.find((item) => !item.archived);
     if (!account) return app.page({ title: t('Nuevo movimiento', 'New transaction'), back: true, body: app.empty('wallet', t('Primero crea una cuenta', 'Create an account first'), t('Elige un nombre, una moneda y tu saldo inicial.', 'Choose a name, a currency and an opening balance.'), addButton(t('Nueva cuenta', 'New account'), 'account-new')) });

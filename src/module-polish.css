@@ -1,0 +1,49 @@
+/* Keep the existing palettes and navigation; improve reading, forms and data labels. */
+.page .field { min-width:0; gap:8px; }
+.page .field>span { font-weight:650; line-height:1.4; }
+.page .field small { color:var(--muted); font-size:13px; line-height:1.5; font-weight:400; }
+.page :is(input,select,textarea) { min-width:0; max-width:100%; }
+.page :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]),select) { min-height:48px; }
+.page :is(input[type="date"],input[type="time"],input[type="datetime-local"]) { width:100%; }
+.page textarea { line-height:1.6; }
+.page :is(input,select,textarea)[aria-invalid="true"] { border-color:var(--danger); outline-color:var(--danger); }
+.page .form-actions { gap:12px; padding-top:16px; border-top:1px solid var(--line); }
+.page .form-actions .btn { min-height:48px; }
+.page .form-actions .btn:only-child { width:100%; }
+.module-view .section-heading { align-items:flex-start; gap:12px; }
+.module-view .section-heading h2 { font-size:19px; line-height:1.3; }
+.module-view .section-heading p { line-height:1.5; }
+.module-view :is(.row-copy,.row-title,.row-meta) { min-width:0; }
+.module-view .row-title { line-height:1.35; }
+.module-view .row-meta { line-height:1.5; }
+.module-view :is(.badge,.segment button) { line-height:1.4; }
+.module-view .segment { margin-bottom:16px; }
+.module-view :is(.finance-chart-card,.progress-card) h2 { font-size:18px; line-height:1.3; }
+.module-view .finance-chart-card>p { font-size:13px; line-height:1.5; }
+.module-view .finance-bars { align-items:flex-start; gap:6px; }
+.module-view :is(.finance-bar-value,.finance-bars time) { font-size:11px; line-height:1.5; }
+.module-view .finance-bar-value { min-height:34px; display:grid; align-items:end; }
+.module-view .finance-bar-track { border:1px solid var(--line); }
+.module-view .finance-category-bars li>div { font-size:13px; }
+.module-view .finance-category-bars meter { height:14px; }
+.module-view .lm-v03-stats strong { font-size:28px; line-height:1.2; }
+.module-view :is(.lm-v03-stats span,.lm-v03-record small,.lm-v03-exercise p) { color:var(--muted); line-height:1.5; }
+.module-view .lm-v03-spark { gap:8px; }
+.module-view .lm-v03-spark span { background:var(--primary-soft); color:var(--primary-dark); border:1px solid var(--line); font-weight:650; }
+.module-view .lm-v03-spark small { font-size:11px; color:var(--muted); }
+.module-view .lm-meal-macros { font-variant-numeric:tabular-nums; line-height:1.6; }
+.module-view-nutrition .lm-nutrition-summary dl { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.module-view-nutrition .lm-nutrition-summary dl>div { padding:12px; }
+.module-view-nutrition .lm-nutrition-summary dt { font-size:12px; overflow-wrap:normal; line-height:1.4; }
+.module-view-nutrition .lm-nutrition-summary dd span { font-size:12px; }
+.module-view .habit-week-summary { flex-wrap:wrap; gap:10px; font-size:13px; }
+.module-view :is(.habit-progress-percent,.habit-progress-copy strong,.finance-position dd) { font-variant-numeric:tabular-nums; }
+.module-view :is(.planning-hint,.lm-gn-muted,.day-form small) { line-height:1.6; }
+.module-view-notes .lm-note-card { min-width:0; }
+.module-view-notes .lm-note-card p { line-height:1.55; }
+@media(max-width:380px) {
+  .page .page-actions { max-width:100%; }
+  .page .form-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .page .form-actions .btn { padding-inline:12px; overflow-wrap:anywhere; }
+  .module-view .finance-bars { gap:4px; }
+}

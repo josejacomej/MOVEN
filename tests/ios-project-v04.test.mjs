@@ -42,15 +42,15 @@ test('el manifiesto de privacidad contiene los motivos de Preferences y Filesyst
   assert.ok(Object.values(objects.PBXResourcesBuildPhase).some(entry => entry?.files?.some(ref => ref.value === build[0])), 'el manifiesto debe copiarse al paquete final');
 });
 
-test('Debug y Release conservan identificador y usan versión 0.4.1, build 5 e iOS 16', () => {
+test('Debug y Release conservan identificador y usan versión 0.6.0, build 7 e iOS 16', () => {
   const project = xcode.project(path.join(root, 'ios/App/App.xcodeproj/project.pbxproj'));
   project.parseSync();
   const configurations = Object.values(project.hash.project.objects.XCBuildConfiguration).filter(entry => entry?.buildSettings?.PRODUCT_BUNDLE_IDENTIFIER);
   assert.equal(configurations.length, 2);
   for (const { buildSettings: settings } of configurations) {
     assert.equal(unquote(settings.PRODUCT_BUNDLE_IDENTIFIER), 'ec.moven.app');
-    assert.equal(unquote(settings.MARKETING_VERSION), '0.5.0');
-    assert.equal(unquote(settings.CURRENT_PROJECT_VERSION), '6');
+    assert.equal(unquote(settings.MARKETING_VERSION), '0.6.0');
+    assert.equal(unquote(settings.CURRENT_PROJECT_VERSION), '7');
     assert.equal(unquote(settings.IPHONEOS_DEPLOYMENT_TARGET), '16.0');
   }
 });

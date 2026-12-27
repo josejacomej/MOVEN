@@ -29,6 +29,12 @@ import { registerTour } from './tour.js';
 import './palettes.css';
 import './tour.css';
 import './home-v04.css';
+import { registerCatchUp, CATCH_UP_MODULES } from './catch-up.js';
+import { registerRecordImportUI } from './record-import-ui.js';
+import './catch-up.css';
+import { registerModulePreferences } from './module-preferences.js';
+import './module-preferences.css';
+import './module-polish.css';
 
 const icons = {
   home: '<path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 21v-7h6v7"/>',
@@ -140,7 +146,7 @@ function go(name, params = {}, options = {}) {
 }
 function back() {
   const dialog = document.querySelector('dialog[open]');
-  if (app.dataResetInProgress || dialog?.dataset.busy === 'true') return;
+  if (app.recordImportBusy || app.dataResetInProgress || dialog?.dataset.busy === 'true') return;
   const destination = backDestination({ dialogOpen: !!dialog, depth: stack.length, native: Capacitor.isNativePlatform() });
   if (destination === 'dialog') return dialog.close();
   if (destination === 'previous') {
@@ -223,14 +229,17 @@ function shift(iso, count) {
   return dayISO(day);
 }
 function page({ title, subtitle, eyebrow, actions: pageActions, body, back: showBack }) {
+  const presentation=app.modulePresentation?.(stack.at(-1).name,stack.at(-1).params)??{actions:'',summary:'',classes:''};
+  pageActions=(pageActions??'')+presentation.actions;
+  if (Object.hasOwn(CATCH_UP_MODULES, stack.at(-1).name)) pageActions = (pageActions ?? '') + `<button type="button" class="catch-access" data-action="catch-up" data-module="${stack.at(-1).name}">${icon('history',17)} ${t('Ponerme al día','Catch up')}</button>`;
   const isRoot = tabs.has(stack.at(-1).name) && stack.length === 1;
   if (!isRoot || showBack) {
     topbar.innerHTML = `<button type="button" class="icon-btn back-button" data-action="back" aria-label="${t('Volver', 'Back')}">${icon('arrow-left', 22)}</button><span class="bar-title">MOVEN</span><button class="icon-btn settings-topbar" type="button" ${nav('settings')} aria-label="${t('Configuración', 'Settings')}">${icon('settings', 21)}</button>`;
   }
-  return `<div class="page"><header class="page-heading">
+  return `<div class="page ${presentation.classes}"><header class="page-heading">
     <div>${eyebrow ? `<p class="eyebrow">${escape(eyebrow)}</p>` : ''}<h1>${escape(title)}</h1>
       ${subtitle ? `<p class="page-subtitle">${escape(subtitle)}</p>` : ''}</div>${pageActions ? `<div class="page-actions">${pageActions}</div>` : ''}
-    </header>${app.recordToolbar?.(stack.at(-1)) ?? ''}${body}${app.recordFooter?.(stack.at(-1)) ?? ''}</div>`;
+    </header>${presentation.summary}${app.recordToolbar?.(stack.at(-1)) ?? ''}${body}${app.recordFooter?.(stack.at(-1)) ?? ''}</div>`;
 }
 function heading(title, detail = '', action = '') {
   return `<header class="section-heading"><div><h2>${escape(title)}</h2>${detail ? `<p>${escape(detail)}</p>` : ''}</div>${action}</header>`;
@@ -281,7 +290,10 @@ app.restoreImportBackup = async () => {
   return commitState(validateState(envelope.state), t('Copia anterior restaurada', 'Previous backup restored'));
 };
 registerDataTransfer(app);
+registerCatchUp(app);
+registerRecordImportUI(app);
 registerRecordActions(app);
+registerModulePreferences(app);
 
 const dataReset = createDataReset({
   storage, preferences: Preferences, backupKey: importBackupKey,
@@ -388,7 +400,7 @@ capture.addEventListener('click', event => {
 document.addEventListener('click', event => {
   const button = event.target.closest('[data-action], [data-route]');
   if (!button || button.disabled) return;
-  if (app.dataResetInProgress) { event.preventDefault(); return; }
+  if (app.recordImportBusy || app.dataResetInProgress) { event.preventDefault(); return; }
   if (button.dataset.route) {
     event.preventDefault();
     go(button.dataset.route, JSON.parse(button.dataset.params ?? '{}'), { tab: button.hasAttribute('data-tab') });
@@ -412,7 +424,7 @@ document.addEventListener('submit', event => {
   const handler = forms.get(form.dataset.form);
   if (!handler) return;
   event.preventDefault();
-  if (app.dataResetInProgress) return;
+  if (app.recordImportBusy || app.dataResetInProgress) return;
   refreshClock(false);
   handler(new FormData(form, event.submitter), form, event);
 });
